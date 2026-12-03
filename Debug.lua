@@ -181,7 +181,10 @@ function ns.Try(where, fn, ...)
     local took = Clock() - started
     if took > SLOW then Log("slow", where, ("%.0f ms"):format(took)) end
     if results[1] == false then Log("error", where, results[2]); Feature(tostring(where), tostring(results[2])) end
-    if press then AuditSoon() end
+    if press then
+        AuditSoon()
+        if ns.DebugPicture then ns.DebugPicture(where, true) end
+    end
     return (table.unpack or unpack)(results, 1, 12)
 end
 
@@ -552,32 +555,43 @@ local function Overlaps()
     end
 end
 
--- A picture of each screen of the window, once per version and device, and
--- of the first few errors.
-local shots = 0
-local lastState
-local function Picture(what)
-    if not (Screenshot and C_Timer and C_Timer.After) then return end
-    lastState = what
-    local device = State()
-    device.pictures = type(device.pictures) == "table" and device.pictures or {}
-    local key = Version() .. " " .. what .. (H.IsRoomy() and " large" or " small")
-    if device.pictures[key] then return end
-    C_Timer.After(1.8, function()
-        local frame = H.Frame()
-        if device.pictures[key] or lastState ~= what or not (frame and frame:IsShown()) then return end
-        device.pictures[key] = time()
-        Log("screenshot", what)
-        pcall(Screenshot)
-    end)
+-- A picture of every screen and every press, as the user asked: the press's
+-- result a moment after it, and a screen once more when it has settled (an
+-- answer from the game may take a while). And two as the window opens, to
+-- see anything that flashes by.
+local shots, shotAt, pressed = 0, 0, 0
+local function Shoot(what)
+    local frame = H.Frame()
+    if not (frame and frame:IsShown()) or GetTime() - shotAt < 0.2 then return end
+    shotAt = GetTime()
+    Log("screenshot", what)
+    pcall(Screenshot)
 end
+local function Picture(what, settled)
+    if not (Screenshot and C_Timer and C_Timer.After) then return end
+    -- A press and the screen it opens are one picture.
+    if pressed == GetTime() then return end
+    pressed = GetTime()
+    local of = pressed
+    C_Timer.After(0.4, function() Shoot(what) end)
+    if settled then
+        C_Timer.After(2, function() if pressed == of then Shoot(what .. ", settled") end end)
+    end
+end
+ns.DebugPicture = Picture
 local function Trouble(what)
     shots = shots + 1
     if shots > 4 or not (Screenshot and C_Timer and C_Timer.After) then return end
     C_Timer.After(0.3, function() Log("screenshot", what); pcall(Screenshot) end)
 end
-Wrap("ShowTab", function(key) Picture("tab " .. tostring(key)) end)
-Wrap("ChooseMail", function() Picture("a mail") end)
+Wrap("Open", function()
+    if not (Screenshot and C_Timer and C_Timer.After) then return end
+    Shoot("opening")
+    C_Timer.After(0.2, function() Shoot("just opened") end)
+end)
+Wrap("Back", function() Picture("back with B") end)
+Wrap("ShowTab", function(key) Picture("tab " .. tostring(key), true) end)
+Wrap("ChooseMail", function() Picture("a mail", true) end)
 
 -- Typing.
 local Box = H.Box

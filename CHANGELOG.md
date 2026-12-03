@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-test6
+
+- Test builds: a picture of every screen and every press.
+
 ## 0.1.0-test5
 
 - Nothing else flashes up first: the game's own window, AltGlance's and JunkMate's panels are put away before they are drawn, and the bags close with it (a setting keeps them open).
