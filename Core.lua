@@ -8,6 +8,8 @@ local DEFAULTS = {
     -- The window (House.lua); its size: "auto", "compact" or "roomy".
     house = true,
     houseSize = "auto",
+    -- Close the bags the game opens with its window.
+    hideBags = true,
 }
 ns.ISSUES = "github.com/bizzal70/MailMate/issues"
 

@@ -71,6 +71,9 @@ Row(panel, -110, function() return "MailMate on" end,
 Row(panel, -140, function() return "MailMate's own mail window, in place of the game's" end,
     function() return ns.db.house ~= false end,
     function() ns.db.house = ns.db.house == false end)
+Row(panel, -200, function() return "Close the bags when that window opens (its Send tabs list what is in them)" end,
+    function() return ns.db.hideBags ~= false end,
+    function() ns.db.hideBags = ns.db.hideBags == false end)
 Row(panel, -170, function()
     local bank = ns.BankAlt()
     return "Bank alt here: " .. (bank and bank.fullName or "none") .. " (choose on the Quick send tab)"

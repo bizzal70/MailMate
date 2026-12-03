@@ -529,7 +529,7 @@ function H.Layout()
     for _, layout in ipairs(layouts) do ns.Try("layout", layout, M) end
     if sizeButton then sizeButton:SetLabel(SIZE_LABEL[ns.db.houseSize] or SIZE_LABEL.auto) end
     if hintText then
-        hintText:SetText(H.PadUI() and "LB RB tabs   A choose   B back   LT RT bags" or "")
+        hintText:SetText(H.PadUI() and "LB RB tabs   A choose   B back" .. (ns.db.hideBags ~= false and "" or "   LT RT bags") or "")
     end
 end
 function H.OnLayout(fn) layouts[#layouts + 1] = fn end
@@ -615,9 +615,19 @@ function H.Close()
     if CloseMail then pcall(CloseMail) end
 end
 
+-- Panels that dock beside the game's window and would land on this one. Put
+-- away the moment they show, before they are ever drawn.
+local watched = {}
 function H.HideOthers()
-    for _, other in ipairs({ AltGlanceMailPanel or false, JunkMateMailHelp or false }) do
-        if other and other.IsShown and other:IsShown() then other:Hide() end
+    for _, name in ipairs({ "AltGlanceMailPanel", "JunkMateMailHelp" }) do
+        local other = _G[name]
+        if type(other) == "table" and other.IsShown then
+            if not watched[other] and other.HookScript then
+                watched[other] = true
+                pcall(other.HookScript, other, "OnShow", function(self) if frame and frame:IsShown() then self:Hide() end end)
+            end
+            if other:IsShown() then other:Hide() end
+        end
     end
 end
 
@@ -705,12 +715,11 @@ local function Create()
     frame:SetScript("OnUpdate", function(_, elapsed)
         -- The game's window may open a moment after ours.
         H.Conceal()
+        H.HideOthers()
+        H.HideBags()
         since = since + elapsed
         if since < 0.4 then return end
         since = 0
-        -- AltGlance's and JunkMate's mailbox panels dock beside the game's
-        -- window, so they would land on this one; Quick send has the same.
-        H.HideOthers()
         local view = views[H.tab]
         if view and view.tick then ns.Try("tick " .. H.tab, view.tick) end
     end)
@@ -734,15 +743,29 @@ function H.Frame() return frame end
 -- Standing in for the game's window
 ----------------------------------------------------------------------------
 
+-- The game opens the bags with its window. Closed one by one: CloseAllBags
+-- would leave the game's note of what opened them written by an addon, and
+-- using things from the bags could then be refused. Only as the window opens:
+-- the bags can still be opened by hand.
+local bagsUntil = 0
+function H.HideBags()
+    if not (frame and frame:IsShown() and ns.db.hideBags ~= false) or (InCombatLockdown and InCombatLockdown()) then return end
+    if GetTime() > bagsUntil or not (CloseBackpack and CloseBag and IsAnyBagOpen) or not IsAnyBagOpen() then return end
+    bagsUntil = 0
+    pcall(CloseBackpack)
+    for bag = 1, tonumber(NUM_TOTAL_BAG_FRAMES) or 5 do pcall(CloseBag, bag) end
+end
+
 -- Whether this window should be the one showing.
 function H.Wanted()
     return ns.Active() and ns.db.house ~= false and not useGame
 end
 
--- Draws the game's window too small and faint to see or touch.
+-- Draws the game's window too small and faint to see or touch. Done before it
+-- opens (at login), so it is never seen for a moment first.
 function H.Conceal()
     local game = MailFrame
-    if not (game and game.IsShown and game:IsShown()) then return end
+    if not (game and game.SetScale) then return end
     local scale = game:GetScale()
     if concealed and type(scale) == "number" and scale < 0.01 then return end
     if type(scale) == "number" and scale >= 0.01 then savedScale = scale end
@@ -763,6 +786,7 @@ end
 function H.Open(tab)
     if not frame then Create() end
     backButton:Hide()
+    bagsUntil = GetTime() + 1
     frame:Show()
     H.HideOthers()
     H.Conceal()
@@ -800,14 +824,16 @@ function H.Info()
 end
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_MONEY", "GAME_PAD_ACTIVE_CHANGED",
+for _, event in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_MONEY", "GAME_PAD_ACTIVE_CHANGED",
         "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
         "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
     pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event, arg, arg2)
     if not ns.db then return end
-    if event == "MAIL_SHOW" then
+    if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
+        if H.Wanted() and not concealed then H.Conceal() end
+    elseif event == "MAIL_SHOW" then
         ns.mailOpen, useGame = true, false
         if H.Wanted() then ns.Try("OpenHouse", H.Open) else H.Reveal() end
     elseif event == "MAIL_CLOSED" then
