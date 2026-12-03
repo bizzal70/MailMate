@@ -1,0 +1,102 @@
+local addonName, ns = ...
+
+-- Settings, in the game's own Options > AddOns > MailMate: three rows,
+-- drawn from plain colours. Everything here can also be set with
+-- /mailmate.
+
+local ACCENT_R, ACCENT_G, ACCENT_B = 1, 0.8, 0.4
+local rows = {}
+local category
+
+local function Fill(frame, r, g, b, a)
+    local texture = frame:CreateTexture(nil, "BACKGROUND")
+    texture:SetAllPoints()
+    texture:SetColorTexture(r, g, b, a)
+    return texture
+end
+
+-- A row: a tick box (isTicked given) or a button that cycles a choice.
+local function Row(parent, y, getText, isTicked, onClick)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(420, 26)
+    row:SetPoint("TOPLEFT", 16, y)
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.07)
+    local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local mark
+    if isTicked then
+        local box = CreateFrame("Frame", nil, row)
+        box:SetSize(14, 14)
+        box:SetPoint("LEFT", 2, 0)
+        Fill(box, 0, 0, 0, 0.5)
+        mark = box:CreateTexture(nil, "ARTWORK")
+        mark:SetPoint("TOPLEFT", 3, -3)
+        mark:SetPoint("BOTTOMRIGHT", -3, 3)
+        mark:SetColorTexture(ACCENT_R, ACCENT_G, ACCENT_B, 1)
+        label:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    else
+        Fill(row, 1, 1, 1, 0.06)
+        label:SetPoint("LEFT", 8, 0)
+    end
+    function row.Refresh()
+        label:SetText(getText())
+        if mark then mark:SetShown(isTicked() and true or false) end
+    end
+    row:SetScript("OnClick", function()
+        onClick()
+        for _, r in ipairs(rows) do r.Refresh() end
+    end)
+    rows[#rows + 1] = row
+    return row
+end
+
+local panel = CreateFrame("Frame")
+local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOPLEFT", 16, -16)
+title:SetText("MailMate")
+local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+text:SetWidth(520)
+text:SetJustifyH("LEFT")
+text:SetText("Opens a clean mail window in place of the game's: take everything, send to your own characters in a press, and see what waits in their mail. It never pays for C.O.D. mail or sends money without asking twice.")
+local note = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+note:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -8)
+note:SetWidth(520)
+note:SetJustifyH("LEFT")
+
+Row(panel, -110, function() return "MailMate on" end,
+    function() return ns.db.enabled end,
+    function() ns.db.enabled = not ns.db.enabled end)
+Row(panel, -140, function() return "MailMate's own mail window, in place of the game's" end,
+    function() return ns.db.house ~= false end,
+    function() ns.db.house = ns.db.house == false end)
+Row(panel, -170, function()
+    local bank = ns.BankAlt()
+    return "Bank alt here: " .. (bank and bank.fullName or "none") .. " (choose on the Quick send tab)"
+end, nil, function() end)
+
+panel:SetScript("OnShow", function()
+    if not ns.db then return end
+    local other = ns.OtherMailAddon()
+    note:SetText(other and (other .. " is installed, so MailMate is staying out of its way.") or "")
+    for _, row in ipairs(rows) do row.Refresh() end
+end)
+
+function ns.OptionRows() return rows end
+
+function ns.OpenOptions()
+    if category and Settings and Settings.OpenToCategory then
+        local id = category.GetID and category:GetID() or category.ID
+        if pcall(Settings.OpenToCategory, id) then return end
+    end
+    -- No settings window to open: say the settings in chat instead.
+    ns.Print((ns.db.enabled and "On" or "Off") .. ". Type /mailmate help for the commands.")
+end
+
+if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+    pcall(function()
+        category = Settings.RegisterCanvasLayoutCategory(panel, "MailMate")
+        Settings.RegisterAddOnCategory(category)
+    end)
+end

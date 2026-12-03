@@ -1,0 +1,271 @@
+-- MailMate's own logic against the fake API in wow_stub.lua.
+
+local clock = 1800000000
+time = function() return clock end
+PLAYER_GUID = "Player-1-0001"
+GetRealmName = function() return "Forever" end
+GetUnitName = function() return "Mine Wolf" end
+UnitClass = function() return "Hunter", "HUNTER" end
+UNITS.player = { name = "Mine" }
+local calls = {}
+local function Note(name, result) _G[name] = function(...) calls[#calls + 1] = { name, ... }; return result end end
+local function Last(name) for i = #calls, 1, -1 do if calls[i][1] == name then return calls[i] end end end
+local function Count(name) local n = 0; for _, call in ipairs(calls) do if call[1] == name then n = n + 1 end end return n end
+for _, name in ipairs({ "CloseMail", "CheckInbox", "DeleteInboxItem", "ReturnInboxItem", "AutoLootMailItem", "SetSendMailShowing",
+    "ClearCursor", "Screenshot", "ReloadUI" }) do Note(name) end
+
+-- The mailbox.
+local MAIL = {}
+local money = 100000
+GetMoney = function() return money end
+GetInboxNumItems = function() return #MAIL, #MAIL end
+GetInboxHeaderInfo = function(i)
+    local m = MAIL[i]
+    local n = 0
+    for _ in pairs(m.items or {}) do n = n + 1 end
+    return nil, 1, m.from, m.subject, m.money or 0, m.cod or 0, m.days or 20, n > 0 and n or nil, m.read, false, false, m.reply, m.gm
+end
+GetInboxText = function(i) return MAIL[i].text end
+GetInboxInvoiceInfo = function(i) if MAIL[i].sale then return "seller", MAIL[i].sale, nil, 1000, 1000, 50, 60, 0, 0, 0, 5 end end
+InboxItemCanDelete = function(i) return not MAIL[i].reply end
+HasInboxItem = function(i, s) return MAIL[i] and MAIL[i].items and MAIL[i].items[s] ~= nil end
+GetInboxItem = function(i, s) local it = MAIL[i] and MAIL[i].items and MAIL[i].items[s]; if it then return it[2], it[1], 99, it[3], 1 end end
+local function Tidy() for i = #MAIL, 1, -1 do local m = MAIL[i]; if (m.money or 0) == 0 and not next(m.items or {}) and not m.text then table.remove(MAIL, i) end end end
+TakeInboxMoney = function(i) calls[#calls + 1] = { "TakeInboxMoney", i }; money = money + MAIL[i].money; MAIL[i].money = 0; Tidy() end
+TakeInboxItem = function(i, s) calls[#calls + 1] = { "TakeInboxItem", i, s }; MAIL[i].items[s] = nil; Tidy() end
+local free = 10
+C_Mail = { IsCommandPending = function() return false end, SetOpeningAll = function() end, CanCheckInbox = function() return true, 0 end, IsCODEnabled = function() return true end }
+
+-- The bags and the mail being written.
+local CLASS = { [2589] = { 7, 5 }, [2770] = { 7, 7 }, [774] = { 7, 11 }, [50] = { 0, 0 } }
+local NAMES = { [2589] = "Linen Cloth", [2770] = "Copper Ore", [774] = "Malachite", [50] = "Bread" }
+local bag, onMail, cursor = {}, {}, nil
+local function Fill()
+    bag, onMail, cursor = {}, {}, nil
+    for i = 1, 14 do bag[i] = { itemID = 2589, stackCount = 20, quality = 1, hyperlink = "|h[Linen Cloth]|h" } end
+    bag[15] = { itemID = 2770, stackCount = 5, quality = 1, hyperlink = "|h[Copper Ore]|h" }
+    bag[16] = { itemID = 50, stackCount = 1, quality = 1, hyperlink = "|h[Bread]|h" }
+    bag[17] = { itemID = 774, stackCount = 1, quality = 1, isBound = true, hyperlink = "|h[Malachite]|h" }
+end
+Fill()
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and 20 or 0 end,
+    GetContainerItemInfo = function(b, s) return b == 0 and bag[s] or nil end,
+    PickupContainerItem = function(_, s) cursor = s end,
+    CalculateTotalNumberOfFreeBagSlots = function() return free end }
+C_Item = { GetItemInfoInstant = function(id) return id, "", "", "", 1, CLASS[id][1], CLASS[id][2] end, GetItemInfo = function(id) return NAMES[id], "", 1 end }
+GetSendMailItem = function(s) local i = onMail[s] and bag[onMail[s]]; if i then return NAMES[i.itemID], i.itemID, 99, i.stackCount, 1 end end
+ClickSendMailItemButton = function(s, off)
+    if off then if onMail[s] then bag[onMail[s]].isLocked = nil; onMail[s] = nil end
+    elseif cursor then bag[cursor].isLocked = true; onMail[s] = cursor; cursor = nil end
+end
+CursorHasItem = function() return cursor ~= nil end
+ClearSendMail = function() for s, at in pairs(onMail) do bag[at].isLocked = nil end; onMail = {} end
+GetSendMailPrice = function() return 30 end
+local sendMoney, sendCod = 0, 0
+SetSendMailMoney = function(n) sendMoney = n end
+SetSendMailCOD = function(n) sendCod = n end
+GetSendMailMoney = function() return sendMoney end
+GetSendMailCOD = function() return sendCod end
+Note("SendMail")
+local function Went()
+    for _, at in pairs(onMail) do bag[at] = nil end
+    onMail = {}
+    Fire("MAIL_SEND_SUCCESS")
+end
+
+-- Somebody else's, and yours on another realm or faction, must never show.
+AltGlanceDB = { chars = {
+    ["Player-1-0002"] = { fullName = "Bank Wolf", faction = "Alliance", classFile = "MAGE", mailItems = { [2770] = 3 }, mailSeen = clock - 100 },
+    ["Player-1-0003"] = { fullName = "Horde Alt", faction = "Horde" },
+    ["Player-2-0004"] = { fullName = "Other Realm", faction = "Alliance" },
+    ["Player-1-0005"] = { fullName = "Crafter Wolf", faction = "Alliance" },
+    ["Player-1-0006"] = { name = "Noname", faction = "Alliance" },
+}, bankAlt = { ["X|Alliance"] = "Player-1-0002" }, mailKinds = { ore = false } }
+
+MailFrame = CreateFrame("Frame")
+local ns = LoadAddon(ADDON_DIR, "MailMate")
+local function check(cond, what) if not cond then error("CHECK FAILED: " .. what, 2) end; io.write("pass  ", what, "\n") end
+local function RunAfters() local list = AFTERS; AFTERS = {}; for _, fn in ipairs(list) do fn() end end
+local H = ns.H
+local function Frame(test)
+    for _, f in ipairs(Frames()) do if f.__shown and test(f) then return f end end
+end
+local function Words(f) local label = rawget(f, "label"); return label and type(label.__text) == "string" and label.__text or "" end
+local function ByLabel(start) return Frame(function(f) return Words(f):sub(1, #start) == start and f.__scripts.OnClick end) or error("no button starting " .. start, 2) end
+local function Button(words) return Frame(function(f) return Words(f) == words and f.__scripts.OnClick end) or error("no button says " .. words, 2) end
+local function Click(button) assert(button.allowed ~= false, "pressed a greyed-out button: " .. Words(button)); button.__scripts.OnClick(button) end
+local function Row(words, nth)
+    for _, f in ipairs(Frames()) do
+        if rawget(f, "item") and rawget(f, "name") and f.name.__text and f.name.__text:sub(1, #words) == words and f.__shown then
+            nth = (nth or 1) - 1
+            if nth <= 0 then return f end
+        end
+    end
+    error("no row says " .. words, 2)
+end
+local function Said(words) return Frame(function(f) return rawget(f, "__text") and f.__text:find(words, 1, true) end) ~= nil end
+local function SendButton() return Frame(function(f) return rawget(f, "tall") and Words(f) == "Send" end) or error("no Send", 2) end
+local function Quick(words) return Frame(function(f) return rawget(f, "item") and rawget(f.item, "item") and f.name.__text:sub(1, #words) == words end) end
+local function Pump(n) for _, f in ipairs(Frames()) do if f.__scripts.OnUpdate and rawget(f, "wait") then for _ = 1, n or 30 do f.__scripts.OnUpdate(f, 1) end end end end
+
+Fire("ADDON_LOADED", "MailMate")
+Fire("PLAYER_LOGIN")
+check(#ns.Characters() == 2, "only characters on this realm and faction, with a full name")
+check(ns.BankAlt().fullName == "Bank Wolf", "AltGlance's bank alt until one is chosen here")
+
+MAIL = {
+    { from = "Auction House", subject = "Auction successful: Linen Cloth", money = 990, sale = "Linen Cloth" },
+    { from = "Stranger Sam", subject = "Buy this", cod = 5000, items = { { 774, "Malachite", 1 } }, reply = true },
+    { from = "Bank Wolf", subject = "Stuff", items = { { 2589, "Linen Cloth", 20 }, { 2770, "Copper Ore", 3 } }, days = 2, reply = true },
+    { from = "Blizzard", subject = "From us", gm = true, items = { { 50, "Bread", 1 } } },
+    { from = "Friend Fay", subject = "Hello", text = "Secret words", reply = true },
+}
+Fire("MAIL_SHOW")
+Fire("MAIL_INBOX_UPDATE")
+RunAfters()
+check(MailMateHouse and MailMateHouse:IsShown() and H.Current() == "inbox", "the mailbox opens MailMate's window on the inbox")
+H.RefreshInbox()
+check(Row("Sold: Linen Cloth x5"), "a sale says what sold")
+check(Said("one runs out in 2 days"), "what runs out soon is said")
+Click(Row("Sold: Linen Cloth"))
+check(Said("You get " .. ns.MoneyText(990)), "and how the money adds up")
+Click(Row("Buy this"))
+Click(ByLabel("Pay "))
+check(Count("TakeInboxItem") == 0, "C.O.D. never pays on one press")
+Click(ByLabel("Sure? Pay"))
+check(Count("TakeInboxItem") == 1, "but does on the second")
+check(H.Back() and MailMateHouse:IsShown(), "back closes the mail, not the mailbox")
+table.insert(MAIL, 2, { from = "Stranger Sam", subject = "Buy this", cod = 5000, items = { { 774, "Malachite", 1 } }, reply = true })
+H.RefreshInbox()
+local before = money
+Click(Button("Take everything"))
+Pump()
+check(not ns.Taking() and money == before + 990, "take everything takes the gold")
+check(#MAIL == 3 and MAIL[1].cod == 5000 and MAIL[2].gm, "and the things, but pays for nothing and leaves Blizzard's")
+check(Said("1 C.O.D. mail to pay for"), "and says what it left")
+check(Count("TakeInboxMoney") == 1, "each thing asked for once")
+-- Full bags, and a game that won't give.
+MAIL[#MAIL + 1] = { from = "X Y", subject = "a", items = { { 2589, "Linen Cloth", 1 } } }
+MAIL[#MAIL + 1] = { from = "X Y", subject = "b", money = 7 }
+free = 0
+H.RefreshInbox()
+Click(Button("Take everything"))
+Pump()
+check(Said("bags are full") and money == before + 997, "with full bags the gold is still taken")
+free = 5
+local give = TakeInboxItem
+TakeInboxItem = function() end
+H.RefreshInbox()
+Click(Button("Take everything"))
+Pump(60)
+check(not ns.Taking() and Said("wouldn't give"), "and it doesn't ask for ever")
+TakeInboxItem = give
+Click(Row("Hello"))
+Click(Button("Send back"))
+check(Count("ReturnInboxItem") == 0, "sending back takes two presses")
+Click(Button("Sure? Send back"))
+check(Last("ReturnInboxItem"), "and then goes")
+
+-- Send.
+H.ShowTab("send")
+check(Last("SetSendMailShowing")[2] == true, "right-clicking the bags puts things on the mail")
+check(Said("your bank alt"), "the bank alt's name is there")
+Click(Row("Linen Cloth"))
+H.RefreshSend()
+check(#ns.OnMail() == 1 and Said("1 of 12 on the mail"), "a press puts it on the mail")
+Click(SendButton())
+check(Last("SendMail")[2] == "Bank Wolf" and Last("SendMail")[3] == "Linen Cloth (20)", "to your own in one press, with a subject")
+local sends = Count("SendMail")
+H.PressSend()
+check(Count("SendMail") == sends, "pressing again before the answer sends nothing more")
+Went()
+check(Said("Sent to Bank Wolf"), "and it says when it went")
+check(#ns.SentList() == 1 and ns.SentList()[1].items[1].count == 20, "the sent list has it")
+H.SetTo("Stranger Sam")
+Click(Row("Bread"))
+H.RefreshSend()
+Click(SendButton())
+check(Count("SendMail") == sends, "the first mail to someone new asks")
+Click(ByLabel("First mail"))
+check(Count("SendMail") == sends + 1, "then goes")
+Fire("MAIL_FAILED")
+check(Said("refused that mail") and #ns.OnMail() == 1, "a refused mail says so and keeps what's on it")
+H.ClearSend()
+check(#ns.OnMail() == 0, "start again takes it all off")
+-- Gold.
+H.SetTo("Bank Wolf")
+local ok, why = ns.SendNow({ to = "Bank Wolf", subject = "Money", money = 10 ^ 9 })
+check(not ok and why:find("Not enough money"), "never more gold than there is")
+check(sendMoney == 0, "and none is put on")
+ok = ns.SendNow({ to = "Bank Wolf", subject = "Money", money = 5000 })
+check(ok and sendMoney == 5000 and sendCod == 0, "gold goes on the mail")
+Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+NOW = NOW + 60
+ns.CheckWait()
+check(ns.Sending(), "the game's question can take its time")
+Fire("SECURE_TRANSFER_CANCEL")
+NOW = NOW + 5
+ns.CheckWait()
+check(not ns.Sending(), "said no: free to send again")
+sendMoney = 0
+
+-- Quick send.
+Fill()
+H.ShowTab("quick")
+check(Said("Send 15 stacks in 2 mails"), "ore, herbs, leather and cloth, twelve to a mail")
+check(ns.QuickTarget().fullName == "Bank Wolf", "to the bank alt")
+C_QuestLog = { GetNumQuestLogEntries = function() return 1 end, GetInfo = function() return { questID = 1 } end,
+    GetQuestObjectives = function() return { { type = "item", text = "0/5 Copper Ore", numRequired = 5 } } end }
+JunkMate_OwnUse = function() return nil end
+H.RefreshQuick()
+check(Said("Send 14 stacks") and Said("a quest asks for 5"), "what a quest wants is kept")
+Click(Quick("Linen Cloth"))
+check(Said("Send 13 stacks"), "a press leaves one out")
+Click(Quick("Linen Cloth"))
+sends = Count("SendMail")
+Click(ByLabel("Send 14 stacks"))
+check(Count("SendMail") == sends + 1 and #ns.OnMail() == 12, "the first twelve go")
+Went()
+RunAfters()
+check(Count("SendMail") == sends + 2 and #ns.OnMail() == 2, "then the rest by itself")
+Went()
+RunAfters()
+check(not ns.Running() and Said("Sent 14 stacks in 2 mails to Bank Wolf"), "and it says so")
+Fill()
+AltGlanceDB.plan = { to = "Player-1-0005", items = { { name = "Bar", profession = "Mining", count = 2, reagents = { { id = 2770, n = 2 } } } } }
+JunkMate_MailForAlts = function() return { { fullName = "Crafter Wolf", profession = "Tailoring", items = { { bag = 0, slot = 1, itemID = 2589 } } },
+    { fullName = "Other Realm", profession = "Tailoring", items = { { bag = 0, slot = 1, itemID = 2589 } } } } end
+H.ShowTab("quick")
+check(Said("What goes to Crafter Wolf") and Said("Send 1 stack"), "a crafting plan's materials come first")
+check(#ns.Offers() == 2, "JunkMate's offers for your own here, never another realm's")
+Click(ByLabel("Send 1 stack"))
+Fire("MAIL_FAILED")
+check(not ns.Running() and #ns.OnMail() == 0 and Said("refused"), "a refused mail ends it with an empty mail")
+Click(Button("Make bank alt"))
+check(ns.BankAlt().fullName == "Crafter Wolf", "make bank alt")
+
+-- Your characters.
+H.ShowTab("alts")
+check(Row("Mail you sent") and Row("Bank Wolf"), "your characters and what you sent")
+Click(Row("Bank Wolf"))
+check(Said("Copper Ore"), "what AltGlance knows waits for them shows")
+Click(Button("Write to them"))
+check(H.Current() == "send", "write to them opens Send")
+H.StepTab(1)
+check(H.Current() == "quick", "RB goes to the next tab")
+
+H.UseGame(true)
+check(not MailMateHouse:IsShown() and Button("MailMate's window"), "the game's window is one press away")
+H.UseGame(false)
+check(MailMateHouse:IsShown(), "and so is the way back")
+Click(Button("X"))
+check(Last("CloseMail"), "X leaves the mailbox")
+Fire("MAIL_CLOSED")
+check(not MailMateHouse:IsShown(), "and the window goes")
+check(MailMateDB.chars["Player-1-0001"].mail.seen == clock, "this character's mailbox is noted")
+
+local log = table.concat(MailMateDB.debugLog or {}, "\n")
+check(#log > 0, "the test notes are kept")
+for _, name in ipairs({ "Stranger Sam", "Friend Fay", "Secret words" }) do check(not log:find(name, 1, true), "and never hold " .. name) end
+local noted = ns.ErrorText()
+check(noted:find(": 0 errors", 1, true), "nothing went wrong on the way: " .. noted)

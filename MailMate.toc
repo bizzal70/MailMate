@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: MailMate
+## Notes: A clean mail window for keyboard, controller and touch: take everything, see what is in each mail, send to your own characters in a press, and see what waits in their mail. Type /mailmate.
+## Author: bizzal70
+## Version: 0.1.0-test1
+## SavedVariables: MailMateDB
+## OptionalDeps: AltGlance, JunkMate
+## IconTexture: Interface\Icons\INV_Letter_15
+## AddonCompartmentFunc: MailMate_OnAddonCompartmentClick
+
+ErrorLog.lua
+Core.lua
+Chars.lua
+Materials.lua
+Mail.lua
+House.lua
+HouseInbox.lua
+HouseSend.lua
+HouseQuick.lua
+HouseAlts.lua
+# The test builds' recorder: put a # in front of it for a public release.
+Debug.lua
+Options.lua
