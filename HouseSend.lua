@@ -78,7 +78,8 @@ local function ShowPeople(yes)
     people = yes
     left:ScrollTo(0)
     RefreshLeft()
-    H.PadRefresh(left.rows[people and 2 or 1])
+    -- All there once somebody is chosen: on to Send.
+    H.PadRefresh(not people and sendButton.allowed and sendButton or left.rows[people and 2 or 1])
 end
 
 -- What stops this from going, or nil.
@@ -242,7 +243,7 @@ function view.build(_, parent)
         end,
         chosen = function(thing) return (people and thing.name == To()) or (not people and thing.locked) end,
         click = function(thing) H.PickForMail(thing) end,
-        tip = function(thing, row) if not people then H.Tip(row, function(tip) tip:SetBagItem(thing.bag, thing.slot) end) end end,
+        tip = function(thing, row) if not people then H.Tip(row, function(tip) tip:SetBagItem(thing.bag, thing.slot) end, bodyFrame) end end,
     })
 
     panel = H.Panel(parent)

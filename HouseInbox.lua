@@ -86,6 +86,8 @@ function H.RefreshInbox()
     Summarise()
     panel.body:SetShown(chosen ~= nil)
     panel.hint:SetShown(chosen == nil)
+    panel.hint:SetText(#mails == 0 and (ns.inboxRead and "Nothing waiting for you.\n\nSend and Quick send are at the top." or "")
+        or "Choose a mail to read it.\n\nTake everything leaves C.O.D. mail, so it never pays for you.")
     if not chosen then return end
     title:SetText(chosen.title)
     who:SetText("From " .. chosen.sender .. (chosen.returned and " (sent back to you)" or ""))

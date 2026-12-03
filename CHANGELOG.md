@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-test3
+
+- Send: item tips open over the letter instead of over who it's for. After choosing who, the controller goes to Send when the mail is ready.
+- An empty inbox says so.
+
 ## 0.1.0-test2
 
 - Take everything waits for each mail to be cleared away before the next, so the game no longer answers with "Internal mail database error" or "The item was not found", and it counts only what really came.

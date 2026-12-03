@@ -387,7 +387,8 @@ function H.QualityColor(quality)
     return color[1], color[2], color[3]
 end
 
-function H.Tip(owner, fill)
+-- Beside the window, or over `at` where there is no room.
+function H.Tip(owner, fill, at)
     -- Beside the window where there is room (it would cover what it is
     -- about), with the top level with what it is for.
     local right = frame and tonumber(frame:GetRight())
@@ -397,6 +398,10 @@ function H.Tip(owner, fill)
         GameTooltip:SetOwner(owner, "ANCHOR_NONE")
         GameTooltip:ClearAllPoints()
         GameTooltip:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, (ownTop - top) * scale)
+    elseif at then
+        GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        GameTooltip:SetPoint("TOPLEFT", at, "TOPLEFT", 4, -4)
     else
         GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     end
