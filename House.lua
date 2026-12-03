@@ -474,7 +474,7 @@ function H.PadAttach()
     registered = ok
     H.padLog = ok and "registered" or ("failed: " .. tostring(err))
     for _, key in ipairs(TABS) do H.PadWide(tabButtons[key.key]) end
-    H.PadWide(H.sizeButton, H.gameButton, H.closeButton, H.bugButton, H.saveButton)
+    H.PadWide(H.sizeButton, H.gameButton, H.closeButton)
     -- The tab was opened before there was a cursor to place.
     local view = views[H.tab]
     H.PadRefresh(view and view.target and view.target())
@@ -854,12 +854,12 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if frame and frame:IsShown() then H.PadAttach() end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-        -- For the test version: which call the game refused.
+        -- Kept for a bug report: which call the game refused.
         if arg == "MailMate" then
             ns.db.blocked = type(ns.db.blocked) == "table" and ns.db.blocked or {}
             table.insert(ns.db.blocked, { date and date("%Y-%m-%d %H:%M") or "?", event, tostring(arg2), H.tab })
             while #ns.db.blocked > 20 do table.remove(ns.db.blocked, 1) end
-            if frame and frame:IsShown() then H.Say("The game blocked " .. tostring(arg2) .. ". (Noted for the bug report.)", true) end
+            if frame and frame:IsShown() then H.Say("The game didn't allow that.", true) end
         end
     elseif frame and frame:IsShown() then
         H.Layout()

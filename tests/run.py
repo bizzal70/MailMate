@@ -25,11 +25,14 @@ except Exception as error:
     sys.exit(1)
 
 
-# The test builds' recorder must not go out to the public.
-_toc = [line.strip() for line in (ADDON / "MailMate.toc").read_text(encoding="utf-8").splitlines()]
-_version = next(line.split(":", 1)[1].strip() for line in _toc if line.startswith("## Version:"))
-if "Debug.lua" in _toc and "test" not in _version:
-    print(f"Debug.lua is still in the TOC of {_version}: put a # in front of it for a public release.")
+# Nothing of the test builds may go out to the public.
+for _file in sorted(ADDON.glob("*.lua")):
+    _text = _file.read_text(encoding="utf-8")
+    if _file.name == "Debug.lua" or any(_word in _text for _word in ("ns.Debug", "bugButton", "saveButton", "Screenshot(")):
+        print(f"{_file.name} still has parts of the test builds.")
+        sys.exit(1)
+if "-test" in (ADDON / "MailMate.toc").read_text(encoding="utf-8"):
+    print("The TOC still says it is a test version.")
     sys.exit(1)
 
 # Texture paths in Lua strings need doubled backslashes ("Interface\\Icons\\X").

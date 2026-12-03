@@ -297,8 +297,6 @@ Fire("MAIL_CLOSED")
 check(not MailMateHouse:IsShown(), "and the window goes")
 check(MailMateDB.chars["Player-1-0001"].mail.seen == clock, "this character's mailbox is noted")
 
-local log = table.concat(MailMateDB.debugLog or {}, "\n")
-check(#log > 0, "the test notes are kept")
-for _, name in ipairs({ "Stranger Sam", "Friend Fay", "Secret words" }) do check(not log:find(name, 1, true), "and never hold " .. name) end
+check(MailMateDB.debugLog == nil, "no test notes are kept")
 local noted = ns.ErrorText()
 check(noted:find(": 0 errors", 1, true), "nothing went wrong on the way: " .. noted)

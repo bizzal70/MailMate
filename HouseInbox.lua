@@ -254,7 +254,6 @@ function view.build(_, parent)
     when:SetPoint("TOPLEFT", 12, -56)
     bodyScroll = CreateFrame("ScrollFrame", nil, panel.body)
     local inside = CreateFrame("Frame", nil, bodyScroll)
-    inside.private = true      -- letters aren't for the test notes
     inside:SetSize(10, 10)
     bodyScroll:SetScrollChild(inside)
     body = H.Text(inside, "GameFontHighlight")
