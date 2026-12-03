@@ -12,6 +12,8 @@ local title, who, when, bodyScroll, body, facts, things, takeOne, reply, remove
 local mails, total = {}, 0
 local chosen                  -- the header of the mail being looked at
 local dirty = false
+local landed, shownAt = false, 0   -- the controller's cursor is where it should start
+local taking                  -- one mail's things on their way: { text, money, items, at }
 
 local function Holds(mail)
     local parts = {}
@@ -120,12 +122,35 @@ function H.ChooseMail(mail)
     H.PadRefresh(takeOne.allowed and takeOne or (reply.allowed and reply or remove))
 end
 
+-- Says what is being taken, and once it has come (Arrived), that it has.
+local function Expect(text, money, items)
+    local _, allMoney, allItems = ns.MailTotals()
+    taking = { text = text, money = allMoney - money, items = allItems - items, hadMoney = allMoney, hadItems = allItems, at = GetTime() }
+    H.Say("Taking " .. text .. "...")
+end
+
+local function Arrived()
+    if not taking then return end
+    local _, money, items = ns.MailTotals()
+    if money <= taking.money and items <= taking.items then
+        H.Say("Took " .. taking.text .. ".")
+    elseif GetTime() - taking.at > 3 then
+        local some = money < taking.hadMoney or items < taking.hadItems
+        H.Say(some and "Some of it is still in the mail: your bags may be full." or "The game wouldn't give that: your bags may be full.", true)
+    else
+        return
+    end
+    taking = nil
+    -- That mail is gone or empty: on to the next.
+    if not chosen then H.PadRefresh(H.InboxTarget()) end
+end
+
 -- One thing from the chosen mail; paying for C.O.D. takes two presses.
 function H.TakeThing(thing)
     if not chosen or ns.Taking() then return end
     if thing.gold then
+        Expect(ns.MoneyText(thing.gold), thing.gold, 0)
         pcall(TakeInboxMoney, chosen.index)
-        H.Say("Taking " .. ns.MoneyText(thing.gold) .. ".")
         return
     end
     if chosen.cod > 0 then
@@ -135,8 +160,8 @@ function H.TakeThing(thing)
             return
         end
     end
+    Expect(thing.name, 0, 1)
     pcall(TakeInboxItem, chosen.index, thing.slot)
-    H.Say("Taking " .. thing.name .. ".")
 end
 
 local function TakeThis()
@@ -145,8 +170,14 @@ local function TakeThis()
         local attached = ns.Attachments(chosen.index)
         if attached[1] then H.TakeThing(attached[1]) end
     elseif AutoLootMailItem then
+        local parts = {}
+        if chosen.money > 0 then parts[1] = ns.MoneyText(chosen.money) end
+        if chosen.items == 1 then
+            local only = ns.Attachments(chosen.index)[1]
+            parts[#parts + 1] = only and (only.name .. (only.count > 1 and (" x" .. only.count) or "")) or "1 item"
+        elseif chosen.items > 1 then parts[#parts + 1] = ns.Plural(chosen.items, "item") end
+        Expect(table.concat(parts, " and "), chosen.money, chosen.items)
         pcall(AutoLootMailItem, chosen.index)
-        H.Say("Taking what's in it.")
     end
 end
 
@@ -178,17 +209,16 @@ function view.build(_, parent)
     list = H.List(parent, {
         icon = true, nameTitle = "Mail",
         columns = {
-            { key = "who", title = "From", width = 115, justify = "LEFT" },
-            { key = "holds", title = "In it", width = 120 },
+            { key = "holds", title = "In it", width = 105 },
             { key = "left", title = "Left", width = 60 },
         },
         fill = function(row, mail)
             row.icon:SetTexture(mail.icon)
             row.icon:SetDesaturated(mail.read and mail.items == 0 and mail.money == 0)
-            row.name:SetText(mail.title)
+            -- Auction mail says what it's about; a letter, who it's from.
+            row.name:SetText(mail.what and mail.title or ("%s  |cffbbbbbb%s|r"):format(mail.sender, mail.title))
             local dim = mail.read and 0.65 or 1
             row.name:SetTextColor(dim, dim, dim)
-            row.who:SetText(mail.sender)
             row.holds:SetText(Holds(mail))
             row.left:SetText(LeftText(mail))
         end,
@@ -282,14 +312,17 @@ function view.build(_, parent)
 end
 
 function view.show()
-    chosen = nil
+    chosen, taking = nil, nil
     H.RefreshInbox()
     H.PadJump(list.rows[1], "UP", takeAll)
+    landed, shownAt = takeAll.allowed and true or false, GetTime()
 end
 function view.target()
     if takeAll and takeAll.allowed then return takeAll end
-    return list and list.rows[1]
+    if list and mails[1] then return list.rows[1] end
+    return H.closeButton
 end
+H.InboxTarget = view.target
 function view.back()
     if chosen then
         chosen = nil
@@ -299,6 +332,18 @@ function view.back()
         return true
     end
 end
-function view.tick() if dirty then H.RefreshInbox(); H.PadRefresh() end end
+function view.tick()
+    if dirty then
+        H.RefreshInbox()
+        -- The mail came after the tab opened: the cursor waits on a tab till then.
+        local target
+        if not landed and takeAll.allowed then
+            landed = true
+            if GetTime() - shownAt < 3 then target = takeAll end
+        end
+        H.PadRefresh(target)
+    end
+    Arrived()
+end
 function view.hide() H.Disarm(); if ns.Taking() then ns.StopTaking("stopped") end end
 function H.InboxDirty() dirty = true end

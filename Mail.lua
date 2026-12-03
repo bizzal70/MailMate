@@ -95,6 +95,8 @@ end
 ----------------------------------------------------------------------------
 
 local DELAY = 0.15
+local ANSWER = 1.5           -- how long the game gets to hand something over
+local SETTLE = 0.6           -- and to clear away a mail that is empty now
 local job
 local ticker = CreateFrame("Frame")
 ticker:Hide()
@@ -112,7 +114,7 @@ local function Finish(why)
     ticker:Hide()
     if C_Mail and C_Mail.SetOpeningAll then pcall(C_Mail.SetOpeningAll, false) end
     done.why = why
-    done.earned = math.max(0, Number(Call(GetMoney)) - done.money)
+    done.earned = math.max(done.gold, Number(Call(GetMoney)) - done.money)
     -- The mailbox only ever shows so many at once.
     local _, total = ns.Inbox()
     done.left = total
@@ -150,29 +152,63 @@ local function Next()
     end
 end
 
+-- What is in the mailbox altogether.
+local function Totals()
+    local count, money, items = Number(Call(GetInboxNumItems)), 0, 0
+    for index = 1, count do
+        local header = ns.Header(index)
+        if header then money, items = money + header.money, items + header.items end
+    end
+    return count, money, items
+end
+ns.MailTotals = Totals
+
+-- Whether what was asked for last is done with. The mails move up when an
+-- emptied one goes, so nothing more is asked for until it has: the next
+-- request would be for the wrong mail.
+local function Settled()
+    local ask = job.ask
+    if not ask then return true end
+    local now = GetTime()
+    local count, money, items = Totals()
+    if not ask.came then
+        local came = money < ask.money or items < ask.items
+        if not came then
+            -- No answer: ask again (Step counts how often).
+            if now - ask.at < ANSWER then return false end
+            job.ask = nil
+            return true
+        end
+        ask.came = now
+        if ask.what == "money" then job.mails, job.gold = job.mails + 1, job.gold + ask.worth
+        else job.items = job.items + 1 end
+        Changed("taking", job)
+    end
+    if ask.empties and count >= ask.count and now - ask.came < SETTLE then return false end
+    job.ask = nil
+    return true
+end
+
 local function Step()
     if not job then return end
     if C_Mail and C_Mail.IsCommandPending and Call(C_Mail.IsCommandPending) then return end
+    if not Settled() then return end
     local what, header, slot, id = Next()
     if not what then Finish(job.full and "full" or "done"); return end
     -- The same request over and over means the game isn't taking it.
     local same = what .. header.index .. ":" .. tostring(slot) .. ":" .. header.key .. Number(Call(GetInboxNumItems)) .. ":" .. header.money .. ":" .. header.items
     job.tries = same == job.last and (job.tries or 0) + 1 or 0
     job.last = same
-    if job.tries >= 8 then
+    if job.tries >= 3 then
         job.bad[what == "money" and ("money" .. header.key) or (id or 0)] = true
         job.tries = 0
         job.refused = (job.refused or 0) + 1
         return
     end
-    if what == "money" then
-        if job.tries == 0 then job.mails = job.mails + 1 end
-        pcall(TakeInboxMoney, header.index)
-    else
-        if job.tries == 0 then job.items = job.items + 1 end
-        pcall(TakeInboxItem, header.index, slot)
-    end
-    Changed("taking", job)
+    local count, money, items = Totals()
+    job.ask = { what = what, worth = header.money, at = GetTime(), count = count, money = money, items = items,
+        empties = what == "money" and header.items == 0 or what == "item" and header.items == 1 and header.money == 0 }
+    if what == "money" then pcall(TakeInboxMoney, header.index) else pcall(TakeInboxItem, header.index, slot) end
 end
 
 ticker:SetScript("OnUpdate", function(self, elapsed)
@@ -186,7 +222,7 @@ end)
 -- is left, as the game's own Open All leaves it.
 function ns.TakeAll(goldOnly)
     if job then Finish("stopped"); return end
-    job = { goldOnly = goldOnly, items = 0, mails = 0, money = Number(Call(GetMoney)), bad = {}, cod = 0, gmLeft = 0 }
+    job = { goldOnly = goldOnly, items = 0, mails = 0, gold = 0, money = Number(Call(GetMoney)), bad = {}, cod = 0, gmLeft = 0 }
     if C_Mail and C_Mail.SetOpeningAll then pcall(C_Mail.SetOpeningAll, true) end
     ticker.wait = 0
     ticker:Show()

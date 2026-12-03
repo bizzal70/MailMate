@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-test2
+
+- Take everything waits for each mail to be cleared away before the next, so the game no longer answers with "Internal mail database error" or "The item was not found", and it counts only what really came.
+- Taking one mail says what came once it has, instead of staying on "Taking what's in it".
+- The inbox has room for the whole name of what sold. Letters start with who sent them.
+- Controller: the cursor starts on Take everything once the mail arrives, goes to the close button when the mailbox is empty, and no longer stops on headings.
+
 ## 0.1.0-test1
 
 - First test build: a mail window with Inbox, Send, Quick send and Your characters.

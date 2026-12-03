@@ -152,7 +152,7 @@ function ns.MailChanged(what, about)
         H.Say(ns.TakenText(about), about.why == "full" or about.why == "asked")
         if tab == "inbox" then
             H.RefreshInbox()
-            H.PadRefresh()
+            H.PadRefresh(H.InboxTarget())
         end
     elseif what == "sent" then
         H.SendDone(about)

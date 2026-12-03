@@ -96,7 +96,7 @@ local function Button(words) return Frame(function(f) return Words(f) == words a
 local function Click(button) assert(button.allowed ~= false, "pressed a greyed-out button: " .. Words(button)); button.__scripts.OnClick(button) end
 local function Row(words, nth)
     for _, f in ipairs(Frames()) do
-        if rawget(f, "item") and rawget(f, "name") and f.name.__text and f.name.__text:sub(1, #words) == words and f.__shown then
+        if rawget(f, "item") and rawget(f, "name") and f.name.__text and f.name.__text:find(words, 1, true) and f.__shown then
             nth = (nth or 1) - 1
             if nth <= 0 then return f end
         end
@@ -106,7 +106,7 @@ end
 local function Said(words) return Frame(function(f) return rawget(f, "__text") and f.__text:find(words, 1, true) end) ~= nil end
 local function SendButton() return Frame(function(f) return rawget(f, "tall") and Words(f) == "Send" end) or error("no Send", 2) end
 local function Quick(words) return Frame(function(f) return rawget(f, "item") and rawget(f.item, "item") and f.name.__text:sub(1, #words) == words end) end
-local function Pump(n) for _, f in ipairs(Frames()) do if f.__scripts.OnUpdate and rawget(f, "wait") then for _ = 1, n or 30 do f.__scripts.OnUpdate(f, 1) end end end end
+local function Pump(n) for _, f in ipairs(Frames()) do if f.__scripts.OnUpdate and rawget(f, "wait") then for _ = 1, n or 30 do NOW = NOW + 0.2; f.__scripts.OnUpdate(f, 1) end end end end
 
 Fire("ADDON_LOADED", "MailMate")
 Fire("PLAYER_LOGIN")
@@ -144,6 +144,39 @@ check(not ns.Taking() and money == before + 990, "take everything takes the gold
 check(#MAIL == 3 and MAIL[1].cod == 5000 and MAIL[2].gm, "and the things, but pays for nothing and leaves Blizzard's")
 check(Said("1 C.O.D. mail to pay for"), "and says what it left")
 check(Count("TakeInboxMoney") == 1, "each thing asked for once")
+check(Said("Took " .. ns.MoneyText(990) .. " and 2 stacks."), "and it counts what came")
+-- As in the game: the thing goes first, the emptied mail a moment later.
+do
+    local takeMoney, takeItem, box, num = TakeInboxMoney, TakeInboxItem, MAIL, GetInboxNumItems
+    local wrong, gone = 0, nil
+    MAIL = { { from = "A", subject = "one", money = 5 }, { from = "A", subject = "two", money = 6 }, { from = "B", subject = "three", items = { { 50, "Bread", 1 } } } }
+    TakeInboxMoney = function(i)
+        if gone then wrong = wrong + 1 end
+        money, MAIL[i].money, gone = money + MAIL[i].money, 0, { MAIL[i], NOW + 0.3 }
+    end
+    TakeInboxItem = function(i, s)
+        if gone then wrong = wrong + 1 end
+        MAIL[i].items[s], gone = nil, { MAIL[i], NOW + 0.3 }
+    end
+    local clockWas = GetTime
+    NOW = clockWas()
+    GetTime = function() return NOW end
+    GetInboxNumItems = function()
+        if gone and NOW >= gone[2] then
+            for i = #MAIL, 1, -1 do if MAIL[i] == gone[1] then table.remove(MAIL, i) end end
+            gone = nil
+        end
+        return #MAIL, #MAIL
+    end
+    H.RefreshInbox()
+    ns.TakeAll()
+    for _ = 1, 60 do NOW = NOW + 0.1; Pump(1) end
+    check(not ns.Taking() and #MAIL == 0 and wrong == 0, "nothing is asked for while an emptied mail is still there")
+    check(Said("Took " .. ns.MoneyText(11) .. " and 1 stack."), "and the sum is right")
+    TakeInboxMoney, TakeInboxItem, MAIL, GetInboxNumItems, GetTime = takeMoney, takeItem, box, num, clockWas
+    money = money - 11
+    H.RefreshInbox()
+end
 -- Full bags, and a game that won't give.
 MAIL[#MAIL + 1] = { from = "X Y", subject = "a", items = { { 2589, "Linen Cloth", 1 } } }
 MAIL[#MAIL + 1] = { from = "X Y", subject = "b", money = 7 }

@@ -175,7 +175,7 @@ function view.build(_, parent)
     note:SetTextColor(0.7, 0.7, 0.7)
     right = H.List(panel, {
         icon = true, noHead = true,
-        columns = { { key = "state", width = 150 } },
+        columns = { { key = "state", width = 190 } },
         fill = function(row, thing)
             row.icon:SetTexture(thing.item.icon)
             row.icon:SetDesaturated((thing.skipped or thing.kept) and true or false)

@@ -315,6 +315,12 @@ function H.List(parent, options)
                 -- A heading among the items: { head = "its words" }.
                 local head = row.item and row.item.head
                 row:SetEnabled(not head)
+                -- The game's controller cursor would stop on a heading too.
+                if (row.padSkip or false) ~= (head ~= nil) then
+                    row.padSkip = head ~= nil
+                    local mark = _G[head and "SmartNavigation_MarkFrameIgnored" or "SmartNavigation_ClearIgnoreStatus"]
+                    if mark then pcall(mark, row) end
+                end
                 row.icon:SetShown((options.icon and not row.more and not head) and true or false)
                 row.name:ClearAllPoints()
                 row.name:SetPoint("LEFT", (options.icon and not head) and height or 8, 0)
