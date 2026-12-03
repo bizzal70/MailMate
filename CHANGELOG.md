@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-test4
+
+- Send: longer item names fit.
+
 ## 0.1.0-test3
 
 - Send: item tips open over the letter instead of over who it's for. After choosing who, the controller goes to Send when the mail is ready.

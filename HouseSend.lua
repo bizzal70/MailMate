@@ -223,7 +223,7 @@ function view.build(_, parent)
     peopleButton = H.Button(parent, "Choose who", 110, function() ShowPeople(not people) end)
     left = H.List(parent, {
         icon = true, noHead = true,
-        columns = { { key = "count", width = 90 } },
+        columns = { { key = "count", width = 64 } },
         fill = function(row, thing)
             row.icon:SetShown(not people)
             row.name:ClearAllPoints()
