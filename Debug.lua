@@ -608,6 +608,55 @@ function H.Box(parent, width, ...)
     return box
 end
 
+-- Where the time goes when the window opens: how long the game and each addon
+-- took, frame by frame, around the opening. Written a second later, so the
+-- writing itself isn't counted.
+do
+    local last, marks, left, startedAt = 0, nil, 0, 0
+    local function Top(at)
+        local profiler, metrics = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+        if not (profiler and metrics and profiler.GetAddOnMetric and C_AddOns) then return end
+        local rows = {}
+        for index = 1, C_AddOns.GetNumAddOns() do
+            local name = Safe(C_AddOns.GetAddOnInfo, index)
+            local took = name and Safe(profiler.GetAddOnMetric, name, metrics.LastTime)
+            if type(took) == "number" and took >= 0.5 then rows[#rows + 1] = { name, took } end
+        end
+        table.sort(rows, function(a, b) return a[2] > b[2] end)
+        for index = 1, #rows do rows[index] = ("%s %.1f"):format(rows[index][1], rows[index][2]) end
+        marks[#marks + 1] = ("%s addons: %s; all the game %s"):format(at, #rows > 0 and table.concat(rows, ", ", 1, math.min(#rows, 8)) or "none over 0.5",
+            tostring(profiler.GetApplicationMetric and Safe(profiler.GetApplicationMetric, metrics.LastTime)))
+    end
+    local watchTime = CreateFrame("Frame")
+    for _, event in ipairs({ "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "GOSSIP_SHOW", "GOSSIP_CLOSED", "BANKFRAME_OPENED", "MAIL_SHOW", "AUCTION_HOUSE_SHOW",
+            "BANKFRAME_CLOSED", "MAIL_CLOSED", "AUCTION_HOUSE_CLOSED" }) do
+        pcall(watchTime.RegisterEvent, watchTime, event)
+    end
+    watchTime:SetScript("OnEvent", function(_, event)
+        if not session then return end
+        local now = Clock()
+        if not marks then
+            marks, left, startedAt = {}, 4, now
+            marks[1] = ("%s, %.1f after the last frame"):format(event, now - last)
+            C_Timer.After(1, function()
+                for _, line in ipairs(marks) do Log("timing", line) end
+                marks = nil
+            end)
+        else
+            marks[#marks + 1] = ("%s at %.1f"):format(event, now - startedAt)
+        end
+    end)
+    watchTime:SetScript("OnUpdate", function(_, elapsed)
+        local now = Clock()
+        if marks and left > 0 then
+            left = left - 1
+            marks[#marks + 1] = ("frame at %.1f, the one before took %.0f"):format(now - startedAt, elapsed * 1000)
+            pcall(Top, "  its")
+        end
+        last = now
+    end)
+end
+
 -- Cursor, scrolling, stutters and how the game is running, while it's open.
 local watch = CreateFrame("Frame")
 local since, beat, screenAt, lastCursor, lastFocus = 0, 0, 0, nil, nil

@@ -20,7 +20,9 @@ local H = {}
 ns.H = H
 
 H.WIDTH = 920
-local COMPACT = { name = "compact", row = 30, button = 26, height = 560, scale = 1 }
+local COMPACT = { name = "compact", row = 30, button = 26, height = 560, scale = 0.9 }
+-- Auto with a controller: as big on screen as the game's own windows.
+local NORMAL = { name = "normal", row = 40, button = 34, height = 610, scale = 0.92 }
 local ROOMY = { name = "roomy", row = 42, button = 36, height = 610, scale = 1.15 }
 H.HEAD, H.FOOT, H.PAD = 42, 30, 10
 H.M = COMPACT
@@ -508,15 +510,15 @@ end
 
 local function Roomy()
     local size = ns.db.houseSize
-    if size == "roomy" then return true elseif size == "compact" then return false end
-    return padSeen or H.PadUI()
+    if size == "roomy" then return ROOMY elseif size == "compact" then return COMPACT end
+    return (padSeen or H.PadUI()) and NORMAL or COMPACT
 end
 
 local SIZE_LABEL = { auto = "Size: auto", compact = "Size: small", roomy = "Size: large" }
 
 function H.Layout()
     if not frame then return end
-    local M = Roomy() and ROOMY or COMPACT
+    local M = Roomy()
     H.M = M
     frame:SetSize(H.WIDTH, M.height)
     local scale = M.scale
@@ -533,7 +535,7 @@ function H.Layout()
     end
 end
 function H.OnLayout(fn) layouts[#layouts + 1] = fn end
-function H.IsRoomy() return H.M == ROOMY end
+function H.IsRoomy() return H.M ~= COMPACT end
 
 local function Place()
     frame:ClearAllPoints()

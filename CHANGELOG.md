@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-test7
+
+- The window is the size of the game's own windows; "Size: large" is there for touch.
+- Test builds: where the time goes when the window opens.
+
 ## 0.1.0-test6
 
 - Test builds: a picture of every screen and every press.
