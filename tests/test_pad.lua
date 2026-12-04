@@ -66,4 +66,19 @@ do
     check(Go(post, more, "LEFT", false) == nil, "window: Left never jumps to a lower bar that isn't level")
 end
 
+-- The bank's Deposit tab: kinds on the left, a short list top right and
+-- the big button bottom right.
+do
+    local kinds = {}
+    for i = 1, 12 do kinds[i] = B("kind" .. i, 8, 600 - (i - 1) * 33, 280, 33, "page") end
+    local items = { B("item1", 330, 590, 410, 33, "page"), B("item2", 330, 557, 410, 33, "page") }
+    local put = B("put", 577, 250, 180, 36, "page")
+    local all = { put, items[1], items[2] }
+    for _, k in ipairs(kinds) do all[#all + 1] = k end
+    check(Go(kinds[9], all, "RIGHT", false) == "put", "deposit: Right from a low kind goes to the button nearest its height, not the list far above")
+    check(Go(kinds[2], all, "RIGHT", false) == "item2", "deposit: Right from a high kind goes to the list row level with it")
+    check(Go(items[2], all, "DOWN", false) == "put", "deposit: Down from the list's last row reaches the button")
+    check(Go(put, all, "LEFT", false) == "kind12", "deposit: Left from the button goes to the kind level with it")
+end
+
 if failed > 0 then error(failed .. " D-pad test(s) failed") end

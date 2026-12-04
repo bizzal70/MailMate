@@ -14,9 +14,10 @@ local _, ns = ...
 -- Only the game's own settings for this are used (made safe for addons), and
 -- never in a fight; in a fight the game's own cursor takes over again.
 
-local H = ns.H
+local H = ns.H or {}
 local Pad = {}
 H.Pad = Pad
+ns.DPad = Pad
 
 local BACK = { UP = "DOWN", DOWN = "UP", LEFT = "RIGHT", RIGHT = "LEFT" }
 local WAYS = { "UP", "DOWN", "LEFT", "RIGHT" }
@@ -66,6 +67,9 @@ function Pad.Best(from, boxes, way, strict)
                     or (not strict and (from.part == nil or c.part == from.part))
                 if fine then
                     local score = gap + 3 * side + 0.15 * diff
+                    -- What is level (or in line, going Up and Down) always first;
+                    -- else what is nearest that way, however far across.
+                    if side > 0 then score = 100000 + 3 * side + 0.2 * gap end
                     if not bestScore or score < bestScore then best, bestScore = c, score end
                 end
             end
@@ -240,4 +244,68 @@ function Pad.Grid(boxes)
             Set(from.frame, way, best and best.frame or nil)
         end
     end
+end
+
+----------------------------------------------------------------------------
+-- Any other window of the add-on: the controller's cursor goes into it
+-- while it is open (A presses, B closes, the D-pad moves as above).
+----------------------------------------------------------------------------
+
+local function PadUI()
+    if not (InputUtil and InputUtil.IsGamepadUIEnabled) then return false end
+    local ok, yes = pcall(InputUtil.IsGamepadUIEnabled)
+    return ok and yes and true or false
+end
+Pad.PadUI = PadUI
+
+local function Manager() return type(GamepadMode) == "table" and GamepadMode.FrameControlsManager or nil end
+
+local windows, late = {}, nil
+function Pad.Window(window)
+    if not window or windows[window] then return end
+    windows[window] = { on = false }
+    local state = windows[window]
+    local function Attach()
+        if state.on or not window:IsShown() or Fighting() or not PadUI() then return end
+        local manager = Manager()
+        if not (manager and manager.FrameShown and manager.FrameHidden) then return end
+        state.on = pcall(manager.FrameShown, manager, window)
+    end
+    local function Detach()
+        if not state.on then return end
+        if Fighting() then state.stale = true; return end   -- let go once the fight is over
+        local manager = Manager()
+        if manager then pcall(manager.FrameHidden, manager, window) end
+        state.on, state.stale = false, false
+    end
+    state.attach, state.detach = Attach, Detach
+    window.SmartNavigationCloseHandler = function() window:Hide(); return true end
+    window:HookScript("OnShow", function()
+        if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(Attach) end) else pcall(Attach) end
+    end)
+    window:HookScript("OnHide", function() pcall(Detach) end)
+    Pad.Follow(window)
+    -- What is on the window changes (rows fill in, tabs switch): let the
+    -- game's cursor see it again now and then.
+    local since = 0
+    local look = CreateFrame("Frame", nil, window)
+    look:SetScript("OnUpdate", function(_, elapsed)
+        since = since + (elapsed or 0)
+        if since < 1 then return end
+        since = 0
+        if state.on and not Fighting() and SmartNavigation and SmartNavigation.RefreshButtonGroups then
+            pcall(SmartNavigation.RefreshButtonGroups, SmartNavigation, window)
+        end
+    end)
+    if not late then
+        late = CreateFrame("Frame")
+        pcall(late.RegisterEvent, late, "PLAYER_REGEN_ENABLED")
+        late:SetScript("OnEvent", function()
+            for frame, info in pairs(windows) do
+                if info.stale and not frame:IsShown() then pcall(info.detach)
+                elseif frame:IsShown() then pcall(info.attach) end
+            end
+        end)
+    end
+    if window:IsShown() then pcall(Attach) end
 end
