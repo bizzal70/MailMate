@@ -726,6 +726,44 @@ local function Create()
         button:SetScript("OnClick", function() if frame:IsShown() then StepTab(by) end end)
     end
 
+    -- B closes the window (or steps back) even when the game has let go of
+    -- it: once the mouse or keyboard is used, the game stops passing B on.
+    -- B is only borrowed then, so the game's own B (and its pop-ups') still
+    -- works the rest of the time.
+    local backOwner, backBound = CreateFrame("Frame"), false
+    local function BindBack(want)
+        if want == backBound or not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        backBound = want
+        ClearOverrideBindings(backOwner)
+        if want then SetOverrideBindingClick(backOwner, true, "PAD2", "MailMateHouseBack") end
+    end
+    local back = CreateFrame("Button", "MailMateHouseBack", UIParent)
+    back:EnableMouse(false)
+    back:RegisterForClicks("AnyDown")
+    back:SetScript("OnClick", function()
+        if not frame:IsShown() then return end
+        H.Back()
+        -- Still open (it stepped back): hand the window to the controller again.
+        if frame:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+            local manager = Manager()
+            if manager and manager.FrameHidden then pcall(manager.FrameHidden, manager, frame) end
+            ns.Try("PadAttach", H.PadAttach)
+        end
+    end)
+    local watch = CreateFrame("Frame", nil, frame)
+    watch:SetScript("OnUpdate", function()
+        local manager = Manager()
+        BindBack(not (manager and manager.isUIFocused))
+    end)
+    watch:SetScript("OnHide", function() BindBack(false) end)
+    -- A fight: B goes back to its usual job at once.
+    pcall(watch.RegisterEvent, watch, "PLAYER_REGEN_DISABLED")
+    watch:SetScript("OnEvent", function()
+        if ClearOverrideBindings then pcall(ClearOverrideBindings, backOwner) end
+        backBound = false
+    end)
+
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed)
         -- The game's window may open a moment after ours.
