@@ -7,6 +7,7 @@
 ## OptionalDeps: AltGlance, JunkMate
 ## IconTexture: Interface\Icons\INV_Letter_15
 ## AddonCompartmentFunc: MailMate_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1852294
 
 ErrorLog.lua
 Core.lua
