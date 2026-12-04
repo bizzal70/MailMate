@@ -300,7 +300,20 @@ function Pad.Window(window)
     if not late then
         late = CreateFrame("Frame")
         pcall(late.RegisterEvent, late, "PLAYER_REGEN_ENABLED")
-        late:SetScript("OnEvent", function()
+        pcall(late.RegisterEvent, late, "GAME_PAD_ACTIVE_CHANGED")
+        late:SetScript("OnEvent", function(_, event, active)
+            if event == "GAME_PAD_ACTIVE_CHANGED" then
+                -- The keyboard or mouse took over: the game forgot the
+                -- windows. Back on the controller, hand them over again.
+                for _, info in pairs(windows) do info.on = false end
+                if not (active and C_Timer and C_Timer.After) then return end
+                C_Timer.After(0.3, function()
+                    for frame, info in pairs(windows) do
+                        if frame:IsShown() then pcall(info.attach) end
+                    end
+                end)
+                return
+            end
             for frame, info in pairs(windows) do
                 if info.stale and not frame:IsShown() then pcall(info.detach)
                 elseif frame:IsShown() then pcall(info.attach) end

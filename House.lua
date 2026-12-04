@@ -860,7 +860,12 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
     elseif event == "GAME_PAD_ACTIVE_CHANGED" then
         if arg and not padSeen then
             padSeen = true
-            if frame and frame:IsShown() then H.Layout(); H.PadAttach() end
+            if frame and frame:IsShown() then H.Layout() end
+        end
+        -- Back on the controller after the keyboard or mouse: the game forgot
+        -- this window then, so hand it over again (or B and the cursor stop).
+        if arg and C_Timer and C_Timer.After then
+            C_Timer.After(0.3, function() if frame and frame:IsShown() then ns.Try("PadAttach", H.PadAttach) end end)
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         if ClearOverrideBindings then pcall(ClearOverrideBindings, padOwner) end
