@@ -192,6 +192,7 @@ function view.build(_, parent)
         tip = function(thing, row) H.Tip(row, function(tip) tip:SetBagItem(thing.item.bag, thing.item.slot) end) end,
     })
     sendButton = H.Button(panel, "Send", 220, function() H.PressQuick() end, "go")
+    H.PadGlyph(sendButton, 1)
     sendButton.tall = true
     sendButton:SetPoint("BOTTOMRIGHT", -12, 12)
     H.PadWide(prev, nextButton, bankButton)

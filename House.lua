@@ -71,7 +71,8 @@ function H.Button(parent, text, width, onClick, style)
     function button:SetLabel(value)
         self.label:SetText(value)
         local needed = ns.TextWidth(self.label)
-        if needed and not self.fixed then self:SetWidth(math.max(self.baseWidth, math.ceil(needed + 20))) end
+        local glyph = self.glyph and self.glyph:IsShown() and 32 or 0
+        if needed and not self.fixed then self:SetWidth(math.max(self.baseWidth, math.ceil(needed + 20 + glyph))) end
     end
     function button:Allow(yes)
         self.allowed = yes and true or false
@@ -82,6 +83,73 @@ function H.Button(parent, text, width, onClick, style)
     button.allowed = true
     buttons[#buttons + 1] = button
     return button
+end
+
+-- The controller's Y button, drawn on `button` left of its words: the game's
+-- own picture of it when it has one, else a yellow Y in a round badge. Y
+-- presses the green button showing it: of those on screen, the one with the
+-- lowest rank (1 = the main thing to do there). Shown only with a controller.
+local goButtons = {}
+function H.PadGlyph(button, rank)
+    local glyph = CreateFrame("Frame", nil, button)
+    glyph:SetSize(26, 26)
+    glyph:SetPoint("LEFT", 10, 0)
+    local art = glyph:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints()
+    local atlas
+    local util = InputIconTextureSetUtility
+    if type(util) == "table" and type(util.GetNormalActiveInputIconButtonTexture) == "function" then
+        for _, key in ipairs({ GAMEPAD_FACE_TOP or false, "PAD4" }) do
+            if key and not atlas then
+                local ok, found = pcall(util.GetNormalActiveInputIconButtonTexture, key)
+                if ok and type(found) == "string" and found ~= "" then atlas = found end
+            end
+        end
+    end
+    local known = atlas and C_Texture and C_Texture.GetAtlasInfo and Call(C_Texture.GetAtlasInfo, atlas)
+    if known and pcall(art.SetAtlas, art, atlas) then
+        H.glyphFrom = "game: " .. atlas
+    else
+        art:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+        art:SetVertexColor(0.98, 0.78, 0.12, 1)
+        local ring = glyph:CreateTexture(nil, "BACKGROUND")
+        ring:SetPoint("TOPLEFT", -2, 2)
+        ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        ring:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+        ring:SetVertexColor(0.05, 0.05, 0.05, 0.9)
+        local letter = glyph:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        letter:SetPoint("CENTER", 0, 0)
+        letter:SetText("Y")
+        letter:SetTextColor(0.12, 0.09, 0.02)
+        H.glyphFrom = "drawn"
+    end
+    glyph:Hide()
+    button.glyph, button.yRank = glyph, rank or 1
+    goButtons[#goButtons + 1] = button
+end
+
+-- The green button Y would press now: on screen, lowest rank.
+function H.GoTarget()
+    local best
+    for _, button in ipairs(goButtons) do
+        if button:IsVisible() and (not best or button.yRank < best.yRank) then best = button end
+    end
+    return best
+end
+
+-- The Y picture on that button only; its words move over to make room.
+function H.MarkGo()
+    local target = H.PadUI() and H.GoTarget()
+    for _, button in ipairs(goButtons) do
+        local on = button == target
+        if button.glyphOn ~= on then
+            button.glyphOn = on
+            button.glyph:SetShown(on)
+            button.label:ClearAllPoints()
+            button.label:SetPoint("CENTER", on and 15 or 0, 0)
+            button:SetLabel(button.label:GetText() or "")
+        end
+    end
 end
 
 function H.Text(parent, font, justify)
@@ -540,10 +608,11 @@ function H.Layout()
     end
     pcall(frame.SetScale, frame, scale)
     for _, button in ipairs(buttons) do button:SetHeight(button.tall and M.button + 10 or M.button) end
+    H.MarkGo()
     for _, layout in ipairs(layouts) do ns.Try("layout", layout, M) end
     if sizeButton then sizeButton:SetLabel(SIZE_LABEL[ns.db.houseSize] or SIZE_LABEL.auto) end
     if hintText then
-        hintText:SetText(H.PadUI() and "LB RB tabs   A choose   B back" .. (ns.db.hideBags ~= false and "" or "   LT RT bags") or "")
+        hintText:SetText(H.PadUI() and "LB RB tabs   A choose   Y green button   B back" .. (ns.db.hideBags ~= false and "" or "   LT RT bags") or "")
     end
 end
 function H.OnLayout(fn) layouts[#layouts + 1] = fn end
@@ -763,6 +832,49 @@ local function Create()
         if ClearOverrideBindings then pcall(ClearOverrideBindings, backOwner) end
         backBound = false
     end)
+    -- Y presses the green button with the Y on it, wherever the cursor is.
+    local press = CreateFrame("Button", "MailMateHouseGo", UIParent)
+    press:EnableMouse(false)
+    press:RegisterForClicks("AnyDown")
+    press:SetScript("OnClick", function()
+        local go = frame:IsShown() and H.GoTarget()
+        if not (go and go.allowed) then return end
+        -- One press, even if two routes carried it here.
+        local now = GetTime and GetTime() or 0
+        if press.at and now - press.at < 0.25 then return end
+        press.at = now
+        go:Click()
+    end)
+    -- While the window has the controller's cursor, the game binds Y to its
+    -- own controller menus. Y is bound back to the invisible button whenever
+    -- the game has taken it (checked twice a second, and as the window gains
+    -- the cursor); the game's own tables are never touched.
+    local yOwner, ySince = CreateFrame("Frame"), 1
+    local function BindY()
+        if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        local ok, action = pcall(GetBindingAction, "PAD4", true)
+        if ok and action == "CLICK MailMateHouseGo:LeftButton" then return end
+        ClearOverrideBindings(yOwner)
+        SetOverrideBindingClick(yOwner, true, "PAD4", "MailMateHouseGo")
+    end
+    local yWatch = CreateFrame("Frame", nil, frame)
+    yWatch:SetScript("OnUpdate", function(_, elapsed)
+        ySince = ySince + (elapsed or 0)
+        if ySince < 0.5 then return end
+        ySince = 0
+        BindY()
+        H.MarkGo()
+    end)
+    yWatch:SetScript("OnHide", function()
+        if ClearOverrideBindings and not (InCombatLockdown and InCombatLockdown()) then ClearOverrideBindings(yOwner) end
+    end)
+    -- A fight: Y goes back to its usual job at once.
+    pcall(yWatch.RegisterEvent, yWatch, "PLAYER_REGEN_DISABLED")
+    yWatch:SetScript("OnEvent", function() if ClearOverrideBindings then pcall(ClearOverrideBindings, yOwner) end end)
+    frame.FocusGamepad = function()
+        if C_Timer and C_Timer.After then C_Timer.After(0, function() if frame:IsShown() then BindY() end end) end
+    end
 
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed)

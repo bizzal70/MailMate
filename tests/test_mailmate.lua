@@ -291,6 +291,24 @@ H.UseGame(true)
 check(not MailMateHouse:IsShown() and Button("MailMate's window"), "the game's window is one press away")
 H.UseGame(false)
 check(MailMateHouse:IsShown(), "and so is the way back")
+check(H.GoTarget() and H.GoTarget().glyph, "a green button carries the controller's Y")
+check(H.glyphFrom ~= nil, "and the Y is drawn one way or the other: " .. tostring(H.glyphFrom))
+-- Y while the game's controller menus hold it: bound back to the green button.
+do
+    local bound = {}
+    SetOverrideBindingClick = function(owner, _, key, name) bound[owner] = bound[owner] or {}; bound[owner][key] = name end
+    ClearOverrideBindings = function(owner) bound[owner] = nil end
+    GetBindingAction = function() return "CLICK SomeoneElse:LeftButton" end
+    for _, f in ipairs(Frames()) do
+        local s = f.__scripts
+        if s.OnUpdate and s.OnEvent and s.OnHide and f ~= MailMateHouse then s.OnUpdate(f, 1) end
+    end
+    local y
+    for _, keys in pairs(bound) do y = y or keys.PAD4 end
+    check(y == "MailMateHouseGo" and _G.MailMateHouseGo, "when the game takes Y, it is bound back to the green button")
+    check(rawget(MailMateHouse, "FocusGamepad") and rawget(MailMateHouse, "UnfocusGamepad") == nil, "and nothing of the game's own controller tables is touched")
+    SetOverrideBindingClick, ClearOverrideBindings, GetBindingAction = nil, nil, nil
+end
 Click(Button("X"))
 check(Last("CloseMail"), "X leaves the mailbox")
 Fire("MAIL_CLOSED")

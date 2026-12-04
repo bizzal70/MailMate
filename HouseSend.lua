@@ -318,6 +318,7 @@ function view.build(_, parent)
     warning = H.Text(panel, "GameFontHighlight")
     warning:SetTextColor(1, 0.75, 0.3)
     sendButton = H.Button(panel, "Send", 170, function() H.PressSend() end, "go")
+    H.PadGlyph(sendButton, 1)
     sendButton.tall = true
     clearButton = H.Button(panel, "Start again", 100, function() H.ClearSend() end)
     sendButton:SetPoint("BOTTOMRIGHT", -12, 12)

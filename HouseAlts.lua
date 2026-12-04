@@ -114,6 +114,7 @@ function view.build(_, parent)
             end
         end
     end, "go")
+    H.PadGlyph(writeButton, 1)
     writeButton:SetPoint("BOTTOMRIGHT", 0, 0)
     H.OnLayout(function(M)
         local width = 430
