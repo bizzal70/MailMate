@@ -132,7 +132,7 @@ end
 function H.GoTarget()
     local best
     for _, button in ipairs(goButtons) do
-        if button:IsVisible() and (not best or button.yRank < best.yRank) then best = button end
+        if button:IsVisible() and button.allowed ~= false and (not best or button.yRank < best.yRank) then best = button end
     end
     return best
 end
@@ -568,6 +568,31 @@ function H.PadDetach()
         pcall(manager.FrameHidden, manager, frame)
     end
     registered = false
+    -- The game's yellow pointer could stay up after the window went, holding
+    -- the stick and D-pad until the screen was tapped (seen 4 Dec 2026).
+    if C_Timer and C_Timer.After then C_Timer.After(0.2, function() H.PointerLeftOver() end) end
+end
+
+-- After the window has gone: if the game still counts it as open (closed in
+-- a fight, when the game allows no changes to the controller), it is let go;
+-- and with no game window left open, a pointer still up is put away with the
+-- game's own HideCursor.
+function H.PointerLeftOver()
+    if (InCombatLockdown and InCombatLockdown()) or (frame and frame:IsShown()) then return false end
+    local manager, nav = Manager(), SmartNavigation
+    if manager and frame and manager.FrameHidden and type(manager.shownFrames) == "table" then
+        for _, held in ipairs(manager.shownFrames) do
+            if held == frame then pcall(manager.FrameHidden, manager, frame); break end
+        end
+    end
+    if not (manager and manager.GetShownFrameCount and type(nav) == "table" and nav.HideCursor and nav.IsShown and nav.GetAlpha) then return false end
+    local ok, count = pcall(manager.GetShownFrameCount, manager)
+    if not ok or count ~= 0 then return false end
+    local okShown, shown = pcall(nav.IsShown, nav)
+    local okAlpha, alpha = pcall(nav.GetAlpha, nav)
+    if not (okShown and shown and okAlpha and type(alpha) == "number" and alpha > 0.5) then return false end
+    pcall(nav.HideCursor, nav)
+    return true
 end
 
 -- After what's on the window changes: let the game's navigation look again,
@@ -1020,7 +1045,7 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
     elseif event == "PLAYER_REGEN_DISABLED" then
         if ClearOverrideBindings then pcall(ClearOverrideBindings, padOwner) end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if frame and frame:IsShown() then H.PadAttach() end
+        if frame and frame:IsShown() then H.PadAttach() else ns.Try("pointer", H.PointerLeftOver) end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         -- Kept for a bug report: which call the game refused.
         if arg == "MailMate" then
