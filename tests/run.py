@@ -36,6 +36,16 @@ except Exception as error:
     sys.exit(1)
 
 
+# The controller record (PadWatch.lua), the same file in each window addon.
+_watch = lua51.LuaRuntime(unpack_returned_tuples=True)
+_watch.globals().ADDON_DIR = ADDON.as_posix()
+try:
+    _watch.execute((TESTS / "test_padwatch.lua").read_text(encoding="utf-8"))
+    print("test_padwatch.lua: ALL PASSED")
+except Exception as error:
+    print(f"test_padwatch.lua: ERROR: {error}")
+    sys.exit(1)
+
 # Nothing of the test builds may go out to the public.
 for _file in sorted(ADDON.glob("*.lua")):
     _text = _file.read_text(encoding="utf-8")
