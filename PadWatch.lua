@@ -12,9 +12,9 @@ local addonName, ns = ...
 -- The stuck layer seen so far is the ring menu's (RadialBindings), left on
 -- with the ring closed.
 --
--- Each addon keeps its own record (<Addon>DB.padStuck, .padLog). One of them,
--- the first loaded, also writes to chat while testing (/padlog off stops it),
--- so nothing is said four times. Watching only: the game's functions are
+-- Each addon keeps its own record (<Addon>DB.padStuck, .padLog). With
+-- /padlog on (off unless asked for), the first one loaded also writes each
+-- line to chat, so nothing is said four times. Watching only: the game's functions are
 -- followed with hooksecurefunc, which never changes what they do.
 
 local H = ns.H
@@ -30,7 +30,7 @@ shared.members[#shared.members + 1] = addonName
 local leader = shared.leader == addonName
 
 local function Verbose()
-    return type(shared.db) == "table" and shared.db.padVerbose ~= false or shared.db == nil
+    return type(shared.db) == "table" and shared.db.padVerbose == true
 end
 
 local function Now() return date and date("%H:%M:%S") or "" end
@@ -176,6 +176,7 @@ end
 
 local hooked = false
 local function Hook()
+    if leader and ns.db and shared.db == nil then shared.db = ns.db end
     if hooked then return end
     local bindings = GamepadSharedUtility and GamepadSharedUtility.InputBindingManager
     if not (hooksecurefunc and type(bindings) == "table" and bindings.AddBindingSet and bindings.RemoveSet) then return end
@@ -219,7 +220,6 @@ end
 local stuckSince, noted = nil, false
 local function Check()
     Hook()
-    if leader and ns.db and shared.db == nil then shared.db = ns.db end
     if not (ns.db and H and H.PadUI and H.PadUI()) then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local state = ns.PadState()

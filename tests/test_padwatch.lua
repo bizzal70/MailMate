@@ -47,6 +47,13 @@ end
 
 local first, attachedFirst = Load("TalentMate")
 local second = Load("BagMate")
+first.PadHook()
+said = {}
+first.PadNote("quiet unless asked")
+check(#said == 0 and #first.db.padLog == 1, "out of the box: kept, never said in chat")
+first.db.padLog = nil
+SlashCmdList.FOREVERPADLOG("on")
+check(first.db.padVerbose == true, "/padlog on is remembered")
 check(ForeverPadWatch.leader == "TalentMate" and #ForeverPadWatch.members == 2, "the first loaded leads, both are listed")
 check(SlashCmdList.FOREVERPADLOG ~= nil, "/padlog is there")
 
