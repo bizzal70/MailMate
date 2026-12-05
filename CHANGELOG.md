@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- **No controller notes in chat, ever.** The test switch (/padlog) is gone, so the controller lines can't fill your chat any more, even if you had turned them on while testing. The record is still kept quietly in the saved data. Chat only speaks up if the controller really is stuck, to say how to free it.
+
 ## 1.0.3
 
 - **No controller notes in chat.** The controller record is still kept quietly in the saved data, so a stuck controller can be tracked down. Type **/padlog on** to see the notes in chat as well, and **/padlog off** to hide them again.

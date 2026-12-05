@@ -12,9 +12,8 @@ local addonName, ns = ...
 -- The stuck layer seen so far is the ring menu's (RadialBindings), left on
 -- with the ring closed.
 --
--- Each addon keeps its own record (<Addon>DB.padStuck, .padLog). With
--- /padlog on (off unless asked for), the first one loaded also writes each
--- line to chat, so nothing is said four times. Watching only: the game's functions are
+-- Each addon keeps its own record (<Addon>DB.padStuck, .padLog) in its saved
+-- data; none of it is written to chat. Watching only: the game's functions are
 -- followed with hooksecurefunc, which never changes what they do.
 
 local H = ns.H
@@ -29,22 +28,15 @@ end
 shared.members[#shared.members + 1] = addonName
 local leader = shared.leader == addonName
 
-local function Verbose()
-    return type(shared.db) == "table" and shared.db.padVerbose == true
-end
-
 local function Now() return date and date("%H:%M:%S") or "" end
 
--- A line kept in this addon's log, and said in chat while testing.
+-- A line kept in this addon's log (never said in chat).
 local function Say(line, quiet)
     if ns.db then
         ns.db.padLog = type(ns.db.padLog) == "table" and ns.db.padLog or {}
         local log = ns.db.padLog
         log[#log + 1] = Now() .. " " .. line
         while #log > LOG do table.remove(log, 1) end
-    end
-    if not quiet and Verbose() and DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-        pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, "|cff66bbffpad|r [" .. addonName .. "] " .. line)
     end
 end
 ns.PadSay = Say
@@ -158,7 +150,7 @@ local function Layer(sign, set)
     local addon = ns.PadAddonCalled(callers) and " ADDON" or ""
     layers[#layers + 1] = ("%s %s%s%s%s <- %s"):format(Now(), sign, tostring(set.name), fight, addon, table.concat(callers, " < "))
     while #layers > LAYERS do table.remove(layers, 1) end
-    -- Every addon keeps the full list; the first one also says it in chat.
+    -- Every addon keeps the full list.
     Say(("%s%s%s%s <- %s"):format(sign, tostring(set.name), fight, addon, ns.PadShortCaller(callers)), not leader)
 end
 
@@ -243,29 +235,8 @@ local function Check()
     ns.db.padStuck[1].released = released
     local after = ns.PadState()
     ns.db.padStuck[1].fixed = not ns.PadStuck(after)
-    if ns.db.padStuck[1].fixed then
-        ns.Print("the controller was stuck after a window closed. Freed it; noted for a fix.")
-    else
+    if not ns.db.padStuck[1].fixed then
         ns.Print("the controller looks stuck (" .. State(state) .. "). Noted for a fix: tap the screen or type /reload to carry on.")
-    end
-end
-
-if leader then
-    SLASH_FOREVERPADLOG1 = "/padlog"
-    SlashCmdList.FOREVERPADLOG = function(message)
-        message = type(message) == "string" and message:lower():match("^%s*(.-)%s*$") or ""
-        if type(shared.db) ~= "table" then shared.db = ns.db end
-        if not shared.db then return end
-        if message == "off" then
-            shared.db.padVerbose = false
-            ns.Print("controller notes in chat off (still kept). /padlog on to see them again.")
-        elseif message == "on" then
-            shared.db.padVerbose = true
-            ns.Print("controller notes in chat on.")
-        else
-            ns.Print("controller notes " .. (Verbose() and "on" or "off") .. "; kept by " .. table.concat(shared.members, ", ")
-                .. ". Now: " .. State(ns.PadState()) .. ". /padlog on or off.")
-        end
     end
 end
 

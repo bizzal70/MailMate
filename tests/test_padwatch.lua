@@ -52,10 +52,8 @@ said = {}
 first.PadNote("quiet unless asked")
 check(#said == 0 and #first.db.padLog == 1, "out of the box: kept, never said in chat")
 first.db.padLog = nil
-SlashCmdList.FOREVERPADLOG("on")
-check(first.db.padVerbose == true, "/padlog on is remembered")
 check(ForeverPadWatch.leader == "TalentMate" and #ForeverPadWatch.members == 2, "the first loaded leads, both are listed")
-check(SlashCmdList.FOREVERPADLOG ~= nil, "/padlog is there")
+check(SlashCmdList.FOREVERPADLOG == nil, "no /padlog: nothing to turn on")
 
 -- Who asked for a layer, from the game's call list.
 local callers = first.PadCallers(debugstack())
@@ -81,22 +79,20 @@ bindings:RemoveSet({ name = "RadialBindings_67" })
 bindings:AddBindingSet({ name = "Core", treatBindsAsCore = true })
 bindings:ClearBindings()
 check(ran == 4, "the game's own layer calls all ran")
-check(#said == 3, "said once each in chat, the core layer left out: " .. #said)
-check(said[1] and said[1]:find("+RadialBindings_67 ADDON <- TalentMate/House.lua:917", 1, true), "a layer line names who: " .. tostring(said[1]))
+check(#said == 0, "never said in chat: " .. #said)
+check(first.db.padLog[1]:find("+RadialBindings_67 ADDON <- TalentMate/House.lua:917", 1, true), "a layer line names who: " .. tostring(first.db.padLog[1]))
 check(#first.db.padLog == 3 and #second.db.padLog == 3, "each addon keeps every layer line")
 check(#ringScripts == 4, "the ring's opening and closing are watched by both")
 
 -- Its own window handing the controller over is noted by each addon.
 said = {}
 check(first.H.PadAttach() == "done" and attachedFirst() == 1, "the window's own call still runs, with its result")
-check(said[1] and said[1]:find("[TalentMate] window given the controller", 1, true), "and is said: " .. tostring(said[1]))
+check(#said == 0 and first.db.padLog[#first.db.padLog]:find("window given the controller", 1, true), "and is kept, not said")
 
--- /padlog off: kept, not said.
-SlashCmdList.FOREVERPADLOG("off")
+-- Later layers: kept, not said.
 said = {}
 bindings:AddBindingSet({ name = "SmartNavigationBindings" })
-check(#said == 0 and #first.db.padLog == 5, "off: kept, not said")
-SlashCmdList.FOREVERPADLOG("on")
+check(#said == 0 and #first.db.padLog == 5, "kept, not said")
 
 -- Stuck: the ring's layer left with the ring closed; the ring open is not.
 local state = first.PadState()
