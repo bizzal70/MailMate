@@ -144,6 +144,7 @@ end
 
 local function Layer(sign, set)
     if type(set) ~= "table" or set.treatBindsAsCore then return end
+    if not (H and H.PadUI and H.PadUI()) then return end
     local ok, text = pcall(debugstack or function() return "" end, 3, 14, 0)
     local callers = ns.PadCallers(ok and text or "")
     local fight = InCombatLockdown and InCombatLockdown() and " (fight)" or ""
@@ -250,6 +251,7 @@ local watch = CreateFrame("Frame")
 for _, event in ipairs(EVENTS) do pcall(watch.RegisterEvent, watch, event) end
 watch:SetScript("OnEvent", function(_, event, arg)
     if not ns.db then return end
+    if not (H and H.PadUI and H.PadUI()) then return end
     local what = event == "GAME_PAD_ACTIVE_CHANGED" and ("controller " .. (arg and "in use" or "put down")) or event
     pcall(ns.PadNote, what, not leader)
 end)

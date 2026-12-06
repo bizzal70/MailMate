@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+
+- **The controller cursor does less in the background:** it only looks the window over while a controller is in use, and once a second (not four times) while it stays on one button.
+- **The controller recorder only notes things while a controller is in use.**
+
 ## 1.0.5
 
 - **Lighter during Take all:** MailMate reads your mailbox once things settle (or as it closes), not again after every single take.

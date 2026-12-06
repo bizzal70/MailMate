@@ -219,15 +219,21 @@ function Pad.Follow(root)
         if ns.Try then ns.Try("pad", Pad.Arrived, button, root) else pcall(Pad.Arrived, button, root) end
     end
     -- Things move under the cursor (a list fills in, a panel opens): look again now and then.
-    local since = 0
+    -- Only with the controller in use; on the same button, once a second
+    -- (a new button is worked out as the cursor arrives on it).
+    local since, sameFor, lastButton = 0, 0, nil
     local watch = CreateFrame("Frame", nil, root)
     watch:SetScript("OnUpdate", function(_, elapsed)
         since = since + (elapsed or 0)
         if since < 0.25 then return end
+        sameFor = sameFor + since
         since = 0
         if not (SmartNavigation and SmartNavigation.GetCurrentButton and Pad.Allowed()) then return end
+        if Pad.PadUI and not Pad.PadUI() then return end
         local ok, button = pcall(SmartNavigation.GetCurrentButton, SmartNavigation)
         if not (ok and button and button.IsVisible and button:IsVisible()) then return end
+        if button == lastButton and sameFor < 1 then return end
+        lastButton, sameFor = button, 0
         local up = button
         while up and up ~= root do up = up:GetParent() end
         if up == root then pcall(Pad.Work, button, root) end
