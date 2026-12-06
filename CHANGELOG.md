@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- **Lighter during Take all:** MailMate reads your mailbox once things settle (or as it closes), not again after every single take.
+- Errors from other addons cost less: MailMate only looks closer when an error could be its own, and not again for the same error repeating.
+
 ## 1.0.4
 
 - **No controller notes in chat, ever.** The test switch (/padlog) is gone, so the controller lines can't fill your chat any more, even if you had turned them on while testing. The record is still kept quietly in the saved data. Chat only speaks up if the controller really is stuck, to say how to free it.

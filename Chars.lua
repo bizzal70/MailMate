@@ -258,8 +258,25 @@ function ns.SentBefore(name)
 end
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "MAIL_SHOW", "MAIL_INBOX_UPDATE" }) do pcall(events.RegisterEvent, events, event) end
+for _, event in ipairs({ "PLAYER_LOGIN", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }) do pcall(events.RegisterEvent, events, event) end
+-- The mailbox changes after every take (Take all takes one at a time):
+-- read it once things settle, or at once as it closes.
+local readSoon, mailOpen = false, false
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
-    if event == "MAIL_INBOX_UPDATE" then ns.Try("ReadMailbox", ns.ReadMailbox) else ns.Try("RecordMe", ns.RecordMe) end
+    if event == "MAIL_INBOX_UPDATE" then
+        if readSoon then return end
+        readSoon = true
+        C_Timer.After(0.5, function()
+            if not readSoon then return end
+            readSoon = false
+            if mailOpen then ns.Try("ReadMailbox", ns.ReadMailbox) end
+        end)
+    elseif event == "MAIL_CLOSED" then
+        if readSoon and mailOpen then ns.Try("ReadMailbox", ns.ReadMailbox) end
+        readSoon, mailOpen = false, false
+    else
+        if event == "MAIL_SHOW" then mailOpen = true end
+        ns.Try("RecordMe", ns.RecordMe)
+    end
 end)

@@ -123,6 +123,21 @@ MAIL = {
 Fire("MAIL_SHOW")
 Fire("MAIL_INBOX_UPDATE")
 RunAfters()
+do
+    local realRead, reads = ns.ReadMailbox, 0
+    ns.ReadMailbox = function(...) reads = reads + 1; return realRead(...) end
+    for _ = 1, 4 do Fire("MAIL_INBOX_UPDATE") end
+    RunAfters()
+    check(reads == 1, "four mailbox changes in a row are read once: " .. reads)
+    Fire("MAIL_INBOX_UPDATE")
+    Fire("MAIL_CLOSED")
+    check(reads == 2, "a change just before the mailbox closes is still read")
+    RunAfters()
+    check(reads == 2, "and not read again after it closed")
+    ns.ReadMailbox = realRead
+    Fire("MAIL_SHOW")
+    RunAfters()
+end
 check(MailMateHouse and MailMateHouse:IsShown() and H.Current() == "inbox", "the mailbox opens MailMate's window on the inbox")
 H.RefreshInbox()
 check(Row("Sold: Linen Cloth x5"), "a sale says what sold")

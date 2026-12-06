@@ -93,9 +93,22 @@ end
 
 if seterrorhandler and geterrorhandler then
     local previous = geterrorhandler()
+    -- Every addon's errors pass through here, so keep it cheap: the stack
+    -- is only read when the message itself doesn't name this addon, and
+    -- not again for the same error repeating within a second (one broken
+    -- addon can fail every frame).
+    local lastMessage, lastAt = nil, 0
     seterrorhandler(function(message, ...)
-        local stack = debugstack and debugstack(2) or ""
-        if Ours(message, stack) then pcall(ns.LogError, nil, message, stack) end
+        if Ours(message) then
+            pcall(ns.LogError, nil, message, debugstack and debugstack(2) or "")
+        else
+            local now = GetTime and GetTime() or 0
+            if message ~= lastMessage or now - lastAt > 1 then
+                lastMessage, lastAt = message, now
+                local stack = debugstack and debugstack(2) or ""
+                if Ours(nil, stack) then pcall(ns.LogError, nil, message, stack) end
+            end
+        end
         if previous then return previous(message, ...) end
     end)
 end
