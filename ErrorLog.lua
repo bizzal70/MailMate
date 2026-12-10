@@ -233,6 +233,8 @@ hook:SetScript("OnEvent", function()
         local realPrint, placed = ns.Print, false
         if realPrint then
             ns.Print = function(text, ...)
+                -- The addon's own help may list errors already: once is enough.
+                if not placed and type(text) == "string" and text:find(Cmd() .. " errors", 1, true) then placed = true end
                 if not placed and type(text) == "string" and (text:lower():find("bug report", 1, true)
                         or (type(ns.ISSUES) == "string" and text:find(ns.ISSUES, 1, true))) then
                     placed = true

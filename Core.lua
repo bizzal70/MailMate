@@ -4,9 +4,9 @@ local addonName, ns = ...
 -- holds the settings, the shared look and the slash command.
 
 local DEFAULTS = {
+    -- MailMate's window (House.lua) at the mailbox, or the game's.
     enabled = true,
-    -- The window (House.lua); its size: "auto", "compact" or "roomy".
-    house = true,
+    -- The window's size: "auto", "compact" or "roomy".
     houseSize = "auto",
     -- Close the bags the game opens with its window.
     hideBags = true,
@@ -111,9 +111,30 @@ function ns.Active()
     return ns.db ~= nil and ns.db.enabled and not ns.OtherMailAddon()
 end
 
+-- The one on/off switch: MailMate's window at the mailbox, or the game's.
+-- Takes effect at once when the mailbox is open (not with another mail
+-- addon in charge: its window stays). `quiet`: no chat line (the options
+-- page shows the tick instead).
+function ns.SetOn(on, quiet)
+    ns.db.enabled = on and true or false
+    if not quiet then
+        ns.Print(ns.db.enabled and "On: MailMate's window opens at the mailbox." or "Off: the game's mail window opens, until /mailmate on.")
+    end
+    if ns.mailOpen and ns.H and not ns.OtherMailAddon() then ns.H.UseGame(not ns.db.enabled) end
+end
+
+-- Settings saved before 1.1.0 had a second switch, "house", that did the same
+-- as "enabled": off in either one stays off.
+function ns.MigrateSettings(db)
+    if db.house == false then db.enabled = false end
+    db.house = nil
+end
+
+local toldOther = false
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("MAIL_SHOW")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
         local newInstall = MailMateDB == nil
@@ -123,7 +144,16 @@ events:SetScript("OnEvent", function(_, event, name)
         for key, value in pairs(DEFAULTS) do
             if ns.db[key] == nil then ns.db[key] = value end
         end
+        ns.MigrateSettings(ns.db)
         if ns.db.welcomed == nil then ns.db.welcomed = not newInstall end
+    elseif event == "MAIL_SHOW" then
+        -- Another mail addon is why MailMate's window doesn't open: say so
+        -- once a session, so it doesn't look broken.
+        local other = ns.db.enabled and not toldOther and ns.OtherMailAddon()
+        if other then
+            toldOther = true
+            ns.Print(("%s is installed, so MailMate stays out of its way and %s's mail window opens."):format(other, other))
+        end
     elseif event == "PLAYER_LOGIN" then
         if not ns.db.welcomed then
             ns.db.welcomed = true
@@ -138,13 +168,9 @@ SlashCmdList.MAILMATE = function(message)
     if command == "" or command == "options" then
         ns.OpenOptions()
     elseif command == "on" or command == "off" then
-        ns.db.enabled = command == "on"
-        ns.Print(ns.db.enabled and "On: its window opens at the mailbox." or "Off: the game's mail window opens, until /mailmate on.")
-        if ns.mailOpen then ns.H.UseGame(not ns.db.enabled) end
+        ns.SetOn(command == "on")
     elseif command == "window" then
-        ns.db.house = ns.db.house == false
-        ns.Print(ns.db.house and "MailMate's own mail window is on." or "The game's mail window is back.")
-        if ns.mailOpen then ns.H.UseGame(not ns.db.house) end
+        ns.SetOn(not ns.db.enabled)
     elseif command == "debug" then
         local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version") or "?"
         ns.Print(("version %s; %s; AltGlance %s; JunkMate %s; other mail addon %s; characters on this side %d."):format(tostring(version),
@@ -156,8 +182,9 @@ SlashCmdList.MAILMATE = function(message)
         end
     else
         ns.Print("/mailmate - settings")
-        ns.Print("/mailmate on, off - MailMate's window, or the game's")
-        ns.Print("/mailmate window - the same, kept for next time")
+        ns.Print("/mailmate on, off - MailMate's own mail window, or the game's")
+        ns.Print("/mailmate window - switch between the two")
+        ns.Print("/mailmate errors - errors MailMate noted (errors copy: for a bug report)")
         ns.Print("/mailmate debug - version and key facts, for a bug report at " .. ns.ISSUES)
     end
 end

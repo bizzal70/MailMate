@@ -16,8 +16,8 @@ Esc > Options > AddOns > MailMate, or type:
 | Command | What it does |
 | --- | --- |
 | `/mailmate` | Open the settings |
-| `/mailmate on`, `/mailmate off` | MailMate's window, or the game's |
-| `/mailmate window` | The same, kept for next time |
+| `/mailmate on`, `/mailmate off` | MailMate's own mail window, or the game's (also in the options; applies at once if the mailbox is open) |
+| `/mailmate window` | Switch between the two |
 | `/mailmate debug` | Version and key facts, for a [bug report](https://github.com/bizzal70/MailMate/issues) |
 | `/mailmate errors` | Any errors noted, ready to copy into a bug report |
 

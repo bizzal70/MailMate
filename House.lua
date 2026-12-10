@@ -948,7 +948,7 @@ end
 
 -- Whether this window should be the one showing.
 function H.Wanted()
-    return ns.Active() and ns.db.house ~= false and not useGame
+    return ns.Active() and not useGame
 end
 
 -- Draws the game's window too small and faint to see or touch. Done before it
@@ -1007,7 +1007,7 @@ end
 function H.Info()
     local manager = Manager()
     return ("window %s, %s, size %s; controller UI %s, seen %s, %s, focus on it %s; game's window %s at scale %s"):format(
-        ns.db.house ~= false and "on" or "off", frame and frame:IsShown() and "open" or "closed", H.M.name,
+        ns.db.enabled and "on" or "off", frame and frame:IsShown() and "open" or "closed", H.M.name,
         H.PadUI() and "yes" or "no", padSeen and "yes" or "no", H.padLog,
         manager and frame and manager.focusedFrame == frame and "yes" or "no",
         concealed and "hidden" or "not hidden", MailFrame and tostring(MailFrame:GetScale()) or "none")

@@ -353,3 +353,54 @@ do
     check(not H.PointerLeftOver() and not put, "while a game window is open the pointer is left alone")
     GamepadMode, SmartNavigation = nil, nil
 end
+
+-- 1.1.0: one on/off switch, the same from the options and the slash
+-- commands, applied at once while the mailbox is open.
+do
+    local old = { enabled = true, house = false }
+    ns.MigrateSettings(old)
+    check(old.enabled == false and old.house == nil, "an old 'own window' switch left off keeps MailMate off")
+    old = { enabled = true, house = true }
+    ns.MigrateSettings(old)
+    check(old.enabled == true and old.house == nil, "and an old pair left on stays on")
+    old = { enabled = false }
+    ns.MigrateSettings(old)
+    check(old.enabled == false, "off stays off")
+
+    ns.db.enabled = true
+    Fire("MAIL_CLOSED")
+    Fire("MAIL_SHOW")
+    RunAfters()
+    check(MailMateHouse:IsShown(), "on: MailMate's window at the mailbox")
+    local switch = ns.OptionRows()[1]
+    switch.__scripts.OnClick(switch)
+    check(ns.db.enabled == false and not MailMateHouse:IsShown(), "unticking the option shows the game's window at once")
+    switch.__scripts.OnClick(switch)
+    check(ns.db.enabled == true and MailMateHouse:IsShown(), "ticking it brings MailMate's back at once")
+    SlashCmdList.MAILMATE("off")
+    check(ns.db.enabled == false and not MailMateHouse:IsShown(), "/mailmate off: the same switch")
+    SlashCmdList.MAILMATE("window")
+    check(ns.db.enabled == true and MailMateHouse:IsShown(), "/mailmate window flips the same switch")
+    SlashCmdList.MAILMATE("on")
+    check(ns.db.enabled == true and MailMateHouse:IsShown(), "/mailmate on leaves it on")
+    Fire("MAIL_CLOSED")
+
+    local from = #PRINTED + 1
+    SlashCmdList.MAILMATE("help")
+    local errorsLines = 0
+    for i = from, #PRINTED do if tostring(PRINTED[i]):find("/mailmate errors", 1, true) then errorsLines = errorsLines + 1 end end
+    check(errorsLines == 1, "the help lists /mailmate errors once: " .. errorsLines)
+
+    -- Another mail addon: said once a session at the mailbox.
+    local realLoaded = C_AddOns.IsAddOnLoaded
+    C_AddOns.IsAddOnLoaded = function(name) return name == "Postal" end
+    from = #PRINTED + 1
+    Fire("MAIL_SHOW")
+    Fire("MAIL_CLOSED")
+    Fire("MAIL_SHOW")
+    Fire("MAIL_CLOSED")
+    local told = 0
+    for i = from, #PRINTED do if tostring(PRINTED[i]):find("Postal is installed", 1, true) then told = told + 1 end end
+    check(told == 1, "with Postal installed, it says once why its window doesn't open: " .. told)
+    C_AddOns.IsAddOnLoaded = realLoaded
+end

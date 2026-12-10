@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- **One on/off switch.** "MailMate on" and "MailMate's own mail window" did the same thing, so unticking either looked broken. They're one option now, and `/mailmate on`, `/mailmate off` and `/mailmate window` all use it. If you had either one off, MailMate stays off.
+- **The option applies at once:** ticking or unticking it with the mailbox open swaps the windows right away, like the slash commands.
+- **Says why it steps aside.** With Postal, TradeSkillMaster or BetterMailbox installed, the first mailbox visit each session says in chat that MailMate is leaving the mail window to them.
+- `/mailmate errors` is in the help list.
+
 ## 1.0.6
 
 - **The controller cursor does less in the background:** it only looks the window over while a controller is in use, and once a second (not four times) while it stays on one button.
