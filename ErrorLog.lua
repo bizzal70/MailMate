@@ -118,9 +118,13 @@ end
 function ns.Try(where, fn, ...)
     -- Nothing to run (an optional part this addon doesn't have): no note.
     if type(fn) ~= "function" and not (type(fn) == "table" and getmetatable(fn)) then return pcall(fn, ...) end
-    local results = { pcall(fn, ...) }
-    if not results[1] then pcall(ns.LogError, where, results[2], debugstack and debugstack(2) or "") end
-    return (table.unpack or unpack)(results)
+    -- Every value back, nils in between included (a table and unpack
+    -- stop at the first nil, so a function returning 1, nil, 3 lost the 3).
+    local function Pass(ok, ...)
+        if not ok then pcall(ns.LogError, where, (...), debugstack and debugstack(3) or "") end
+        return ok, ...
+    end
+    return Pass(pcall(fn, ...))
 end
 
 -- Every error as plain text, for a bug report.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- Chat lines now start with the suite's gold-brown name colour, the same as the rest of Bizzal's Forever addons.
+- The Options window's ticks and outlines use the suite's gold-brown, like the other addons' Options.
+- Under the hood: a chat line given a number or nothing no longer causes a Lua error.
+- Under the hood: README refreshed: how to pick your bank alt (Make bank alt, or the Bank alt row in the options); "More from this author" list refreshed.
+- Under the hood: when something inside the addon goes wrong, the error log keeps every answer the code was giving back (a function returning a gap, like 1, nil, 3, lost the 3).
+
 ## 1.2.0
 
 - **The bank alt row in Options works.** It looked like a button but did nothing. Now each press picks the next of your characters on this realm and faction, then "none", then round again, without going to the mailbox.

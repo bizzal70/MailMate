@@ -14,7 +14,7 @@ local DEFAULTS = {
 ns.ISSUES = "github.com/bizzal70/MailMate/issues"
 
 function ns.Print(message)
-    print("|cffffcc66MailMate|r: " .. message)
+    print("|cffd9a066MailMate|r: " .. tostring(message))
 end
 
 local function Usable(value)

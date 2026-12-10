@@ -445,3 +445,11 @@ do
     check(most <= 21 + 1, "each step reads the 20 mails about once, not three times: " .. most)
     Fire("MAIL_CLOSED")
 end
+
+-- ns.Print takes anything (a number, nil), in the suite's chat colour.
+do
+    local ok = pcall(ns.Print, nil)
+    check(ok and PRINTED[#PRINTED] == "|cffd9a066MailMate|r: nil", "ns.Print(nil) prints instead of erroring")
+    ok = pcall(ns.Print, 5)
+    check(ok and PRINTED[#PRINTED] == "|cffd9a066MailMate|r: 5", "ns.Print(5) prints the number")
+end
