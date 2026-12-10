@@ -127,50 +127,77 @@ local function Finish(why)
 end
 ns.StopTaking = Finish
 
--- The next thing to take: what to do, and the mail's number.
-local function Next()
-    job.cod, job.gmLeft, job.full = 0, 0, false
-    local free = FreeSlots()
-    for index = 1, Number(Call(GetInboxNumItems)) do
-        local header = ns.Header(index)
-        if header and header.cod > 0 then job.cod = job.cod + 1
-        elseif header and header.gm then job.gmLeft = job.gmLeft + 1
-        elseif header then
-            if header.money > 0 and not job.bad["money" .. header.key] then return "money", header end
-            if header.items > 0 and not job.goldOnly then
-                for slot = TAKE_SLOTS, 1, -1 do
-                    if Call(HasInboxItem, index, slot) then
-                        local _, id = Call(GetInboxItem, index, slot)
-                        if not job.bad[id or 0] then
-                            if free > 0 then return "item", header, slot, id end
-                            job.full = true
-                        end
-                    end
-                end
-            end
-        end
-    end
+-- One mail's money, C.O.D., item count and whether Blizzard sent it,
+-- without building a table (ns.Header makes one, with strings, per mail).
+-- Nil when the game wouldn't say, as ns.Header gives nil then.
+local function Raw(index)
+    if not GetInboxHeaderInfo then return nil end
+    local ok, _, _, _, _, money, cod, _, items, _, _, _, _, gm = pcall(GetInboxHeaderInfo, index)
+    if not ok then return nil end
+    return Number(money), Number(cod), Number(items), gm and true or false
 end
 
 -- What is in the mailbox altogether.
 local function Totals()
     local count, money, items = Number(Call(GetInboxNumItems)), 0, 0
     for index = 1, count do
-        local header = ns.Header(index)
-        if header then money, items = money + header.money, items + header.items end
+        local m, _, n = Raw(index)
+        if m then money, items = money + m, items + n end
     end
     return count, money, items
 end
 ns.MailTotals = Totals
 
+-- One look at the mailbox per step (1.2.0; before, each step read every
+-- mail three times over and made a table for each, about 1,000 a second
+-- with a full inbox). Gives the totals and the next thing to take: what to
+-- do, the mail, the slot and the item. Each step looks afresh, so the
+-- inbox changing between steps is always seen; within a step nothing can
+-- change it. Only the mail it picks is read in full.
+local function Scan()
+    job.cod, job.gmLeft, job.full = 0, 0, false
+    local free = FreeSlots()
+    local count, money, items = Number(Call(GetInboxNumItems)), 0, 0
+    local what, header, slot, id
+    for index = 1, count do
+        local m, cod, n, gm = Raw(index)
+        if m then
+            money, items = money + m, items + n
+            if cod > 0 then job.cod = job.cod + 1
+            elseif gm then job.gmLeft = job.gmLeft + 1
+            elseif not what then
+                -- The money's "already refused" mark needs the mail's key.
+                local full = m > 0 and ns.Header(index)
+                if full and not job.bad["money" .. full.key] then
+                    what, header = "money", full
+                elseif n > 0 and not job.goldOnly then
+                    for at = TAKE_SLOTS, 1, -1 do
+                        if Call(HasInboxItem, index, at) then
+                            local _, itemID = Call(GetInboxItem, index, at)
+                            if not job.bad[itemID or 0] then
+                                if free > 0 then
+                                    full = full or ns.Header(index)
+                                    if full then what, header, slot, id = "item", full, at, itemID end
+                                    break
+                                end
+                                job.full = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return count, money, items, what, header, slot, id
+end
+
 -- Whether what was asked for last is done with. The mails move up when an
 -- emptied one goes, so nothing more is asked for until it has: the next
--- request would be for the wrong mail.
-local function Settled()
+-- request would be for the wrong mail. Given this step's totals.
+local function Settled(count, money, items)
     local ask = job.ask
     if not ask then return true end
     local now = GetTime()
-    local count, money, items = Totals()
     if not ask.came then
         local came = money < ask.money or items < ask.items
         if not came then
@@ -192,11 +219,11 @@ end
 local function Step()
     if not job then return end
     if C_Mail and C_Mail.IsCommandPending and Call(C_Mail.IsCommandPending) then return end
-    if not Settled() then return end
-    local what, header, slot, id = Next()
+    local count, money, items, what, header, slot, id = Scan()
+    if not Settled(count, money, items) then return end
     if not what then Finish(job.full and "full" or "done"); return end
     -- The same request over and over means the game isn't taking it.
-    local same = what .. header.index .. ":" .. tostring(slot) .. ":" .. header.key .. Number(Call(GetInboxNumItems)) .. ":" .. header.money .. ":" .. header.items
+    local same = what .. header.index .. ":" .. tostring(slot) .. ":" .. header.key .. count .. ":" .. header.money .. ":" .. header.items
     job.tries = same == job.last and (job.tries or 0) + 1 or 0
     job.last = same
     if job.tries >= 3 then
@@ -205,7 +232,6 @@ local function Step()
         job.refused = (job.refused or 0) + 1
         return
     end
-    local count, money, items = Totals()
     job.ask = { what = what, worth = header.money, at = GetTime(), count = count, money = money, items = items,
         empties = what == "money" and header.items == 0 or what == "item" and header.items == 1 and header.money == 0 }
     if what == "money" then pcall(TakeInboxMoney, header.index) else pcall(TakeInboxItem, header.index, slot) end

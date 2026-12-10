@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- **The bank alt row in Options works.** It looked like a button but did nothing. Now each press picks the next of your characters on this realm and faction, then "none", then round again, without going to the mailbox.
+- **Lighter during Take everything:** each step looks at your mailbox once instead of three times, and only reads the chosen mail in full. With a full inbox that is far less work for the game while it takes.
+
 ## 1.1.0
 
 - **One on/off switch.** "MailMate on" and "MailMate's own mail window" did the same thing, so unticking either looked broken. They're one option now, and `/mailmate on`, `/mailmate off` and `/mailmate window` all use it. If you had either one off, MailMate stays off.

@@ -404,3 +404,44 @@ do
     check(told == 1, "with Postal installed, it says once why its window doesn't open: " .. told)
     C_AddOns.IsAddOnLoaded = realLoaded
 end
+
+-- The bank alt option row does what it looks like it does (1.2.0).
+do
+    local row = ns.OptionRows()[2]
+    check(ns.BankAlt().fullName == "Crafter Wolf", "the bank alt before")
+    row.__scripts.OnClick(row)
+    check(ns.BankAlt() == nil, "a click after the last of your characters: none")
+    row.__scripts.OnClick(row)
+    check(ns.BankAlt().fullName == "Bank Wolf", "then the first again")
+    row.__scripts.OnClick(row)
+    check(ns.BankAlt().fullName == "Crafter Wolf", "then the next by name")
+    check(Said("Bank alt here: Crafter Wolf (press to change)"), "and the row says who, and that it can be pressed")
+end
+
+-- Take all looks at the mailbox once per step, not three times (1.2.0).
+do
+    local realHeader, reads, steps = GetInboxHeaderInfo, 0, 0
+    MAIL = {}
+    for i = 1, 20 do MAIL[i] = { from = "Z" .. i, subject = "gold " .. i, money = 10 } end
+    local before = money
+    Fire("MAIL_SHOW")
+    RunAfters()
+    GetInboxHeaderInfo = function(i) reads = reads + 1; return realHeader(i) end
+    ns.TakeAll()
+    local most = 0
+    for _ = 1, 200 do
+        if not ns.Taking() then break end
+        local was = reads
+        NOW = NOW + 0.2
+        for _, f in ipairs(Frames()) do
+            if f.__scripts.OnUpdate and rawget(f, "wait") then f.__scripts.OnUpdate(f, 1) end
+        end
+        steps = steps + 1
+        most = math.max(most, reads - was)
+    end
+    GetInboxHeaderInfo = realHeader
+    check(not ns.Taking() and #MAIL == 0 and money == before + 200, "all twenty gold mails are taken")
+    -- Every mail read once, plus the one picked read in full (once more).
+    check(most <= 21 + 1, "each step reads the 20 mails about once, not three times: " .. most)
+    Fire("MAIL_CLOSED")
+end

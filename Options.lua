@@ -70,10 +70,14 @@ note:SetJustifyH("LEFT")
 Row(panel, -110, function() return "MailMate's own mail window, in place of the game's" end,
     function() return ns.db.enabled end,
     function() ns.SetOn(not ns.db.enabled, true) end)
+-- The bank alt row looks like a button, so it acts as one (1.2.0; before,
+-- it did nothing): each click picks the next of your characters here, then
+-- "none", then round again. No mailbox needed.
 Row(panel, -140, function()
     local bank = ns.BankAlt()
-    return "Bank alt here: " .. (bank and bank.fullName or "none") .. " (choose on the Quick send tab)"
-end, nil, function() end)
+    if #ns.Characters() == 0 then return "Bank alt here: none (log in to your other characters once)" end
+    return "Bank alt here: " .. (bank and bank.fullName or "none") .. " (press to change)"
+end, nil, function() ns.NextBankAlt() end)
 Row(panel, -170, function() return "Close the bags when that window opens (its Send tabs list what is in them)" end,
     function() return ns.db.hideBags ~= false end,
     function() ns.db.hideBags = ns.db.hideBags == false end)

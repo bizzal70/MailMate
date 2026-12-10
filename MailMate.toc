@@ -2,7 +2,7 @@
 ## Title: MailMate
 ## Notes: A clean mail window for keyboard, controller and touch: take everything, see what is in each mail, send to your own characters in a press, and see what waits in their mail. Type /mailmate.
 ## Author: bizzal70
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: MailMateDB
 ## OptionalDeps: AltGlance, JunkMate
 ## IconTexture: Interface\Icons\INV_Letter_15

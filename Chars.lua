@@ -134,6 +134,22 @@ function ns.SetBankAlt(key)
     ns.db.bankAlt[ns.Side()] = key or false
 end
 
+-- The next bank alt in name order, then none, then the first again (the
+-- Options row). Returns the new one, or nil for none.
+function ns.NextBankAlt()
+    local list, bank = ns.Characters(), ns.BankAlt()
+    if #list == 0 then return nil end
+    local nextOne = list[1]
+    if bank then
+        nextOne = nil
+        for index, entry in ipairs(list) do
+            if entry.key == bank.key then nextOne = list[index + 1]; break end
+        end
+    end
+    ns.SetBankAlt(nextOne and nextOne.key or nil)
+    return nextOne
+end
+
 -- Who Quick send goes to: last chosen, else the bank alt, else the first.
 function ns.QuickTarget()
     ns.db.mailTo = type(ns.db.mailTo) == "table" and ns.db.mailTo or {}
