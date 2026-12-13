@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Your crafting plan (Quick send): sends only the stacks needed to cover what's short. It sent every stack you had: 50 Chunk of Boar Meat for a recipe needing 1. Whole stacks only, so a little extra can still go.
+- A row's tooltip keeps up with its row: after the list changed, the old item's tooltip stayed over the new one.
+- Choose who no longer lists the character you're playing.
+
 ## 1.2.1
 
 - Chat lines now start with the suite's gold-brown name colour, the same as the rest of Bizzal's Forever addons.

@@ -47,6 +47,9 @@ function ns.People()
         end
     end
     local own, recent, friends = {}, {}, {}
+    -- Nobody can mail themselves (sent to from another of your characters).
+    local me = ns.MyFullName and ns.MyFullName()
+    if type(me) == "string" then seen[me:lower()] = true end
     for _, entry in ipairs(ns.Characters()) do
         own[#own + 1] = { name = entry.fullName, classFile = entry.classFile,
             note = bank and bank.key == entry.key and "bank alt" or (entry.level and ("level " .. entry.level) or "") }

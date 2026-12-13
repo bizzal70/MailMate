@@ -78,6 +78,12 @@ end
 ns.MailOf = MailOf
 
 -- Your other characters mail can reach from here, by name.
+-- The character being played, by the name mail goes to.
+function ns.MyFullName()
+    local key = ns.MyKey()
+    return key and (ns.db and ns.db.chars and ns.db.chars[key] or {}).fullName or FullName()
+end
+
 function ns.Characters()
     local me, faction, server = ns.MyKey(), ns.MyFaction(), Server(ns.MyKey())
     local found, list = {}, {}

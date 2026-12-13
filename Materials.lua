@@ -238,6 +238,31 @@ local function Holds(key, id)
         + (record.mailItems and record.mailItems[id] or 0)
 end
 
+-- Which stacks to send so that at least `short` go, with as little extra as
+-- whole stacks allow: the biggest that still fit, then the smallest one that
+-- covers the rest. (Splitting a stack would need a free bag slot and a wait
+-- for the game, with the wrong amount sent if it answered late.)
+function ns.StacksFor(stacks, short)
+    local sorted, chosen = {}, {}
+    for _, item in ipairs(stacks) do sorted[#sorted + 1] = item end
+    table.sort(sorted, function(a, b)
+        if a.count ~= b.count then return a.count > b.count end
+        if a.bag ~= b.bag then return a.bag < b.bag end
+        return a.slot < b.slot
+    end)
+    local left = {}
+    for _, item in ipairs(sorted) do
+        if short > 0 and item.count <= short then
+            chosen[#chosen + 1], short = item, short - item.count
+        else
+            left[#left + 1] = item
+        end
+    end
+    -- Everything left over is bigger than what is still short.
+    if short > 0 and #left > 0 then chosen[#chosen + 1] = left[#left] end
+    return chosen
+end
+
 function ns.Offers()
     local offers = {}
     local needs, crafter = ns.PlanNeeds()
@@ -245,9 +270,15 @@ function ns.Offers()
         local to
         for _, entry in ipairs(ns.Characters()) do if entry.key == crafter then to = entry end end
         if to then
-            local items = {}
+            local items, stacks, order = {}, {}, {}
             for _, item in ipairs(ns.BagItems()) do
-                if not item.locked and needs[item.id] and Holds(crafter, item.id) < needs[item.id] then items[#items + 1] = item end
+                if not item.locked and needs[item.id] then
+                    if not stacks[item.id] then stacks[item.id] = {}; order[#order + 1] = item.id end
+                    table.insert(stacks[item.id], item)
+                end
+            end
+            for _, id in ipairs(order) do
+                for _, item in ipairs(ns.StacksFor(stacks[id], needs[id] - Holds(crafter, id))) do items[#items + 1] = item end
             end
             if #items > 0 then
                 offers[#offers + 1] = { key = "plan", label = "Your crafting plan", note = "for " .. to.fullName, to = to, subject = "Planned materials", items = items }

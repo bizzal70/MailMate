@@ -369,9 +369,13 @@ function H.List(parent, options)
             elseif self.item and not self.item.head and options.click then ns.Try("row", options.click, self.item, self) end
         end)
         row:SetScript("OnEnter", function(self)
-            if self.item and not self.item.head and options.tip then ns.Try("tip", options.tip, self.item, self) end
+            list.tipRow = nil
+            if self.item and not self.item.head and options.tip then
+                list.tipRow = self
+                ns.Try("tip", options.tip, self.item, self)
+            end
         end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:SetScript("OnLeave", function() list.tipRow = nil; GameTooltip:Hide() end)
         -- For the controller: which list and where in it.
         row.padList, row.padIndex = list, index
         list.rows[index] = row
@@ -429,6 +433,19 @@ function H.List(parent, options)
         end
         self.total = rows * height
         content:SetSize(width, math.max(1, self.total))
+        -- The tooltip up for a row says what the row holds now, or goes when
+        -- the row does (its stack was sent, another tab took its place).
+        local tipRow = self.tipRow
+        if tipRow then
+            if not tipRow:IsVisible() then
+                self.tipRow = nil
+            elseif tipRow.item and not tipRow.item.head then
+                ns.Try("tip", options.tip, tipRow.item, tipRow)
+            else
+                self.tipRow = nil
+                GameTooltip:Hide()
+            end
+        end
         self:ScrollTo(self.at)
     end
     function list:SetItems(items, message, keep)

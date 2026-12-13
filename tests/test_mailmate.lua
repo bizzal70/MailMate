@@ -453,3 +453,36 @@ do
     ok = pcall(ns.Print, 5)
     check(ok and PRINTED[#PRINTED] == "|cffd9a066MailMate|r: 5", "ns.Print(5) prints the number")
 end
+
+-- 1.2.2: a crafting plan sends what's short, with as little extra as whole
+-- stacks allow (50 boar meat went for a plan needing 1).
+do
+    local function Stacks(...) local list = {}; for slot, count in ipairs({ ... }) do list[slot] = { bag = 0, slot = slot, count = count } end return list end
+    local function Counts(list) local out = {}; for i, item in ipairs(list) do out[i] = item.count end return table.concat(out, ",") end
+    check(Counts(ns.StacksFor(Stacks(18, 19, 13), 1)) == "13", "one needed: the smallest stack, not all three")
+    check(Counts(ns.StacksFor(Stacks(20, 3, 5, 1), 8)) == "5,3", "exactly 8 from 5 and 3")
+    check(Counts(ns.StacksFor(Stacks(20, 15), 22)) == "20,15", "more than one stack when it takes more")
+    check(Counts(ns.StacksFor(Stacks(2), 9)) == "2", "fewer than needed: all there is")
+    check(Counts(ns.StacksFor(Stacks(5, 5), 0)) == "", "nothing short: nothing goes")
+    -- The character being played isn't someone to send to.
+    local me, side = ns.MyFullName(), ns.Side()
+    local saved = ns.db.recent
+    ns.db.recent = { [side] = { me, "Old Friend" } }
+    local names = {}
+    for _, entry in ipairs(ns.People()) do if entry.name then names[entry.name] = true end end
+    check(not names[me] and names["Old Friend"], "Choose who leaves out the character being played: " .. tostring(me))
+    ns.db.recent = saved
+    -- A row's tooltip follows what the row holds.
+    local tips, hides, parent = {}, 0, CreateFrame("Frame", nil, UIParent)
+    local realHide = GameTooltip.Hide
+    GameTooltip.Hide = function() hides = hides + 1 end
+    local list = ns.H.List(parent, { fill = function() end, tip = function(item) tips[#tips + 1] = item.name end })
+    list:SetItems({ { name = "Tigerseye" }, { name = "Dry Pork Ribs" } })
+    local row = list.rows[1]
+    row.__scripts.OnEnter(row)
+    list:SetItems({ { name = "Dry Pork Ribs" } }, nil, true)
+    check(tips[#tips] == "Dry Pork Ribs", "the stack was sent: the tooltip shows what's in the row now")
+    list:SetItems({ { head = "Nothing" } }, nil, true)
+    check(hides > 0 and list.tipRow == nil, "and goes when the row holds nothing")
+    GameTooltip.Hide = realHide
+end
