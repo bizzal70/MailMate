@@ -179,6 +179,15 @@ end
 -- ns.Characters, or nil: the chosen one), subject, items }
 ----------------------------------------------------------------------------
 
+-- Gear your SecondOpinion plan wants you to wear: not for the bank, the mail
+-- or the disenchanter.
+function ns.PlanWants(item)
+    if (item.classID ~= WEAPON and item.classID ~= ARMOR) or type(item.link) ~= "string" then return false end
+    if type(SecondOpinion_PlanMatch) ~= "function" then return false end
+    local ok, lines = pcall(SecondOpinion_PlanMatch, item.link)
+    return ok and lines ~= nil
+end
+
 -- Materials by kind. The items to send, what was kept ({ name, count, why }),
 -- and how many stacks there are of each kind, on or off.
 function ns.Materials()
@@ -194,7 +203,9 @@ function ns.Materials()
                     counts[kind.key] = (counts[kind.key] or 0) + 1
                     if on[kind.key] then
                         local okUse, use = ns.Try("OwnUse", ns.OwnUse, item.id)
-                        if needs[item.name] and (held[item.name] or 0) < needs[item.name] then
+                        if ns.PlanWants(item) then
+                            kept[#kept + 1] = { item = item, why = "your plan wants it worn" }
+                        elseif needs[item.name] and (held[item.name] or 0) < needs[item.name] then
                             held[item.name] = (held[item.name] or 0) + item.count
                             kept[#kept + 1] = { item = item, why = ("a quest asks for %d"):format(needs[item.name]) }
                         elseif okUse and use then

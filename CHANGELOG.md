@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+- Quick send keeps gear your SecondOpinion plan wants you to wear. It was offered with the gear to disenchant.
+
 ## 1.2.2
 
 - Your crafting plan (Quick send): sends only the stacks needed to cover what's short. It sent every stack you had: 50 Chunk of Boar Meat for a recipe needing 1. Whole stacks only, so a little extra can still go.

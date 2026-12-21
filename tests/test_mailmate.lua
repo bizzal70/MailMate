@@ -267,6 +267,18 @@ C_QuestLog = { GetNumQuestLogEntries = function() return 1 end, GetInfo = functi
 JunkMate_OwnUse = function() return nil end
 H.RefreshQuick()
 check(Said("Send 14 stacks") and Said("a quest asks for 5"), "what a quest wants is kept")
+do
+    CLASS[80], NAMES[80] = { 2, 7 }, "Sword"
+    bag[18] = { itemID = 80, stackCount = 1, quality = 2, hyperlink = "|h[Sword]|h" }
+    local on = ns.KindsOn()
+    on.disenchant = true
+    local with = #ns.Materials()
+    SecondOpinion_PlanMatch = function(link) return link:find("Sword", 1, true) and { "Meets your plan" } or nil end
+    H.RefreshQuick()
+    check(#ns.Materials() == with - 1 and Said("your plan wants it worn"), "gear your plan wants worn is kept")
+    SecondOpinion_PlanMatch, bag[18], on.disenchant = nil, nil, false
+    H.RefreshQuick()
+end
 Click(Quick("Linen Cloth"))
 check(Said("Send 13 stacks"), "a press leaves one out")
 Click(Quick("Linen Cloth"))
