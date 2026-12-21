@@ -56,12 +56,27 @@ function ns.RecordMe()
     record.fullName = FullName() or record.fullName
     record.faction = ns.MyFaction() or record.faction
     record.classFile = Usable(class) and class or record.classFile
+    record.seen = time()
     return record
 end
 
 local function Glance()
     local chars = type(AltGlanceDB) == "table" and AltGlanceDB.chars
     return type(chars) == "table" and chars or {}
+end
+
+-- Whether a character was removed, here or in another of these addons
+-- (AltGlance's x, JunkMate's forget), and hasn't been played since. The game
+-- never tells an addon that a character was deleted.
+local function Gone(key, record)
+    if key == ns.MyKey() then return false end
+    local seen = math.max(tonumber(record.seen) or 0, tonumber(type(record.mail) == "table" and record.mail.seen) or 0,
+        tonumber(type(Glance()[key]) == "table" and Glance()[key].seen) or 0)
+    for _, db in ipairs({ ns.db, type(AltGlanceDB) == "table" and AltGlanceDB or {}, type(JunkMateDB) == "table" and JunkMateDB or {} }) do
+        local when = type(db.forgotten) == "table" and tonumber(db.forgotten[key])
+        if when and seen <= when then return true end
+    end
+    return false
 end
 
 -- What waits in a character's mail, as last known: MailMate's own note, or
@@ -90,7 +105,7 @@ function ns.Characters()
     if not (me and faction and server and ns.db) then return list end
     local mine = (ns.db.chars and ns.db.chars[me] or {}).fullName or FullName()
     local function Take(key, record)
-        if found[key] or key == me or type(record) ~= "table" then return end
+        if found[key] or key == me or type(record) ~= "table" or Gone(key, record) then return end
         if Server(key) ~= server or record.faction ~= faction then return end
         local full = record.fullName
         if type(full) ~= "string" or full == "" or full == mine then return end
@@ -101,6 +116,31 @@ function ns.Characters()
     for key, record in pairs(Glance()) do Take(key, record) end
     table.sort(list, function(a, b) return a.fullName < b.fullName end)
     return list
+end
+
+-- Takes a character you no longer have off every list here. Playing them
+-- again brings them back.
+function ns.Forget(key)
+    for _, entry in ipairs(ns.Characters()) do
+        if entry.key == key then
+            ns.db.forgotten = type(ns.db.forgotten) == "table" and ns.db.forgotten or {}
+            ns.db.forgotten[key] = time()
+            -- AltGlance may be all that knew the name: kept here for GoneNamed.
+            ns.db.chars[key] = ns.db.chars[key] or { fullName = entry.fullName, faction = ns.MyFaction(), classFile = entry.classFile }
+            return entry.fullName
+        end
+    end
+end
+
+-- Whether a name belongs to a removed character of yours (and not to
+-- another one you still have: a deleted name can be used again).
+function ns.GoneNamed(name)
+    if ns.CharacterNamed(name) then return false end
+    for key, record in pairs(ns.db.chars or {}) do
+        if type(record.fullName) == "string" and record.fullName:lower() == name:lower()
+            and Server(key) == Server(ns.MyKey()) and Gone(key, record) then return true end
+    end
+    return false
 end
 
 function ns.CharacterNamed(name)

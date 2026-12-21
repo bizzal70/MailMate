@@ -9,7 +9,8 @@ H.AddView("alts", nil)
 local view = H.View("alts")
 
 local COIN, LETTER = 133784, 133460
-local left, right, head, writeButton
+local left, right, head, writeButton, removeButton
+local removing, removeAt     -- a first press on Remove: whose, and when
 local chosenKey = "sent"     -- a character's key, or "sent"
 
 local function Rows()
@@ -65,6 +66,9 @@ function H.RefreshAlts()
     chosenKey = chosen.key
     left:SetItems(all, "", true)
     writeButton:Allow(chosen.key ~= "sent")
+    removeButton:Allow(chosen.key ~= "sent")
+    if removing and (removing ~= chosen.key or GetTime() - removeAt >= 6) then removing = nil end
+    removeButton:SetLabel(removing and "Sure? Remove" or "Remove")
     if chosen.key == "sent" then
         head:SetText("On this realm and faction, newest first")
         right:SetItems(SentRows(sent), "No mail sent yet with MailMate on.", true)
@@ -116,6 +120,23 @@ function view.build(_, parent)
     end, "go")
     H.PadGlyph(writeButton, 1)
     writeButton:SetPoint("BOTTOMRIGHT", 0, 0)
+    -- For a character you deleted: the game doesn't tell addons.
+    removeButton = H.Button(parent, "Remove", 110, function()
+        local key = chosenKey
+        if removing ~= key or GetTime() - removeAt >= 6 then
+            removing, removeAt = key, GetTime()
+            H.Say("Deleted this character? Press again to take them off your lists. Nothing in the game changes.")
+            C_Timer.After(6.1, H.RefreshAlts)
+        else
+            removing = nil
+            local name = ns.Forget(key)
+            chosenKey = "sent"
+            if name then H.Say(("Removed %s. Log in to them once to bring them back."):format(name)) end
+            H.QuickDirty()
+        end
+        H.RefreshAlts()
+    end)
+    removeButton:SetPoint("RIGHT", writeButton, "LEFT", -8, 0)
     H.OnLayout(function(M)
         local width = 430
         left.frame:ClearAllPoints()

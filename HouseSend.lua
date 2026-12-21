@@ -54,7 +54,9 @@ function ns.People()
         own[#own + 1] = { name = entry.fullName, classFile = entry.classFile,
             note = bank and bank.key == entry.key and "bank alt" or (entry.level and ("level " .. entry.level) or "") }
     end
-    for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent[ns.Side()] or {}) do recent[#recent + 1] = { name = name, note = "" } end
+    for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent[ns.Side()] or {}) do
+        if not ns.GoneNamed(name) then recent[#recent + 1] = { name = name, note = "" } end
+    end
     for index = 1, C_FriendList and tonumber(Call(C_FriendList.GetNumFriends)) or 0 do
         local info = Call(C_FriendList.GetFriendInfoByIndex, index)
         local name = type(info) == "table" and info.name

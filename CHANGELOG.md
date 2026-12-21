@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- **Deleted characters are gone from Choose who.** A character removed in AltGlance or JunkMate also leaves MailMate: your characters, Quick send, the bank alt and "Sent to before".
+- New Remove button on the Your characters tab, for a character you deleted. The game doesn't tell addons when you delete one. Log in to them once to bring them back.
+
 ## 1.2.3
 
 - Quick send keeps gear your SecondOpinion plan wants you to wear. It was offered with the gear to disenchant.

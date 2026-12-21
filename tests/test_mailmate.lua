@@ -498,3 +498,40 @@ do
     check(hides > 0 and list.tipRow == nil, "and goes when the row holds nothing")
     GameTooltip.Hide = realHide
 end
+
+-- Deleted characters: removed in another addon, or with Remove.
+do
+    local me = PLAYER_GUID
+    local server = me:match("^Player%-(%d+)%-")
+    local old, twin = "Player-" .. server .. "-0AAA", "Player-" .. server .. "-0BBB"
+    local faction = ns.MyFaction()
+    local function Listed(name) for _, e in ipairs(ns.Characters()) do if e.fullName == name then return e end end end
+    ns.db.chars[old] = { fullName = "Gone Wolf", faction = faction, classFile = "WARRIOR", mail = { seen = 100, items = {} } }
+    check(Listed("Gone Wolf"), "a character you have is listed")
+    local savedForgotten = AltGlanceDB.forgotten
+    AltGlanceDB.forgotten = { [old] = 200 }
+    check(not Listed("Gone Wolf"), "removed in AltGlance: gone here too")
+    ns.db.chars[old].seen = 300
+    check(Listed("Gone Wolf"), "played again since: back")
+    ns.db.chars[old].seen = nil
+    AltGlanceDB.forgotten = savedForgotten
+    JunkMateDB = { forgotten = { [old] = 200 } }
+    check(not Listed("Gone Wolf"), "removed in JunkMate: gone here too")
+    JunkMateDB = nil
+
+    local side, saved = ns.Side(), ns.db.recent
+    ns.db.recent = { [side] = { "Gone Wolf", "Old Friend" } }
+    local function Offered(name) for _, e in ipairs(ns.People()) do if e.name == name then return true end end end
+    check(Offered("Gone Wolf"), "offered while you have them")
+    H.Open() H.ShowTab("alts")
+    Click(Row("Gone Wolf"))
+    Click(Button("Remove"))
+    check(Listed("Gone Wolf") and Button("Sure? Remove"), "one press on Remove only asks")
+    Click(Button("Sure? Remove"))
+    check(not Listed("Gone Wolf"), "the second takes them off")
+    check(not Offered("Gone Wolf") and Offered("Old Friend"), "and out of Choose who, sent to before included")
+    check(ns.CharacterNamed("Gone Wolf") == nil, "and Quick send")
+    ns.db.chars[twin] = { fullName = "Gone Wolf", faction = faction, classFile = "MAGE", seen = clock }
+    check(Offered("Gone Wolf"), "a new character with the same name is offered")
+    ns.db.chars[old], ns.db.chars[twin], ns.db.recent, ns.db.forgotten = nil, nil, saved, nil
+end
