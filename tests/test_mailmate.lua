@@ -535,3 +535,88 @@ do
     check(Offered("Gone Wolf"), "a new character with the same name is offered")
     ns.db.chars[old], ns.db.chars[twin], ns.db.recent, ns.db.forgotten = nil, nil, saved, nil
 end
+
+-- Deleted characters go by themselves: the game's own names for the account.
+do
+    local server, faction = PLAYER_GUID:match("^Player%-(%d+)%-"), ns.MyFaction()
+    local savedChars, savedGlance, savedRecent = ns.db.chars, AltGlanceDB, ns.db.recent
+    local kept, gone = "Player-" .. server .. "-0CCC", "Player-" .. server .. "-0DDD"
+    ns.db.chars = { [PLAYER_GUID] = savedChars[PLAYER_GUID], [kept] = { fullName = "Kept Wolf", faction = faction, seen = 100 } }
+    AltGlanceDB = { chars = { [gone] = { fullName = "Gone Wolf", faction = faction, seen = 100 } } }
+    ns.db.recent = { [ns.Side()] = { "Gone Wolf" } }
+    local function Offered(name) for _, e in ipairs(ns.People()) do if e.name == name then return true end end return false end
+    local function Twice() ns.CheckAccount(); NOW = NOW + 10; return ns.CheckAccount() end
+    check(not Twice() and Offered("Gone Wolf"), "a client that can't say who is on the account: nobody goes")
+    Enum.AutoCompleteEntryFlag = { AccountCharacter = 128 }
+    local account = {}
+    C_AutoComplete = {
+        IsRecognizedName = function(name, include) return include == 128 and account[name] == true end,
+        GetAutoCompleteResults = function() return {} end,
+    }
+    check(not Twice() and Offered("Gone Wolf") and Offered("Kept Wolf"), "the game knows none of them: not believed")
+    account["Kept Wolf"] = true
+    check(Twice() == true and not Offered("Gone Wolf") and Offered("Kept Wolf"), "a deleted character leaves Choose who by itself, sent to before included")
+    check(#ns.Characters() == 1, "and the other lists")
+    account["Gone Wolf"] = true
+    check(ns.CheckAccount() == true and Offered("Gone Wolf"), "known to the game again: back")
+    ns.db.chars["Player-" .. server .. "-0EEE"] = { fullName = "Kept Wolf", faction = faction, seen = 900 }
+    check(#ns.Characters() == 2 and ns.CharacterNamed("Kept Wolf").key:find("0EEE", 1, true), "made again under the same name: listed once, the new one")
+    C_AutoComplete, Enum.AutoCompleteEntryFlag = nil, nil
+    ns.db.chars, AltGlanceDB, ns.db.recent, ns.db.absent = savedChars, savedGlance, savedRecent, nil
+end
+
+-- The strip along the bottom of the real window: the controller in use and
+-- no room beside it. The window grows, the pages keep their height.
+do
+    local hints, frame = ns.PadHints, H.Frame()
+    local pad, realHeight, heights, bottoms = hints.PadUI, frame.SetSize, {}, {}
+    local width, shown = UIParent.GetWidth, frame.IsVisible
+    UIParent.GetWidth = function() return 1000 end
+    hints.PadUI = function() return true end
+    frame.IsVisible = function() return true end
+    frame.GetRect = function() return 40, 0, 900, 600 end
+    frame.SetSize = function(_, _, h) heights[#heights + 1] = h end
+    H.Layout()
+    check(#heights == 2 and heights[2] > heights[1] and H.stripHeight == heights[2] - heights[1], "strip: the window grows by just the strip")
+    check(frame.padStrip.on and frame.padStrip.__shown, "strip: and it shows")
+    local row = CreateFrame("Button", nil, frame)
+    row.GetParent = function() return frame end
+    row.IsVisible = function() return true end
+    local owners, realOwner = 0, GameTooltip.SetOwner
+    GameTooltip.SetOwner = function() owners = owners + 1 end
+    H.Tip(row, function(tip) tip:SetText("Name"); tip:AddLine("What it does.") end)
+    check(owners == 0 and (frame.padStrip.columns[1].__text or ""):find("What it does.", 1, true), "strip: a tooltip of this window is written there, not opened")
+    hints.PadUI, heights = function() return false end, {}
+    H.Layout()
+    check(#heights == 1 and H.stripHeight == 0 and not frame.padStrip.__shown, "strip: without the controller the window is as it was")
+    hints.PadUI, UIParent.GetWidth, frame.IsVisible, frame.SetSize, frame.GetRect, GameTooltip.SetOwner = pad, width, shown, realHeight, nil, realOwner
+end
+
+-- What is known of a character, for the strip and the tooltips.
+do
+    local savedGlance, savedChars, lines = AltGlanceDB, ns.db.chars, {}
+    local tip = { SetText = function(_, t) lines = { t } end, AddLine = function(_, t) lines[#lines + 1] = t end }
+    ns.db.chars = { k = { fullName = "Test Wolf", level = 9 } }
+    AltGlanceDB = { chars = { k = { class = "Mage", classFile = "MAGE", level = 22, xp = 50, xpMax = 200, money = 12345, zone = "Stormwind City",
+        seen = time() - 7200, bagFree = 8, bagTotal = 40, professions = { { name = "Tailoring", level = 122, max = 150 }, { name = "Fishing", level = 4 } } } } }
+    ns.AboutCharacter(tip, "k", "Test Wolf")
+    local all = table.concat(lines, "/")
+    check(lines[1] == "Test Wolf" and all:find("Level 22 Mage, 25% of the way to 23", 1, true) and all:find("Last in Stormwind City, 2 h ago", 1, true)
+        and all:find("Bags: 8 of 40 free", 1, true) and all:find("Tailoring 122 / 150", 1, true) and all:find("Fishing 4", 1, true) and all:find("Has ", 1, true),
+        "about a character: level, gold, where, bags and professions")
+    AltGlanceDB = nil
+    ns.AboutCharacter(tip, "k", "Test Wolf")
+    check(lines[2] == "Level 9" and lines[3]:find("AltGlance", 1, true), "about a character: without AltGlance, what is known, and where the rest comes from")
+    AltGlanceDB, ns.db.chars = savedGlance, savedChars
+end
+
+do
+    -- The Your characters tab: the cursor on a character, and on Write to them.
+    local real, about = H.Tip, {}
+    H.Tip = function(_, fill) fill({ SetText = function(_, text) about[#about + 1] = text end, AddLine = function() end }) end
+    H.ShowTab("alts")
+    local list
+    for _, row in ipairs(H.View("alts").target() and { H.View("alts").target() } or {}) do row.__scripts.OnEnter(row); list = row end
+    check(list and about[1] == "Mail you sent", "your characters: every row says something, the first one too")
+    H.Tip = real
+end

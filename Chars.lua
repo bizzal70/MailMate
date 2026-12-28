@@ -51,6 +51,11 @@ function ns.RecordMe()
     ns.db.chars = type(ns.db.chars) == "table" and ns.db.chars or {}
     local record = ns.db.chars[key] or {}
     ns.db.chars[key] = record
+    -- Being played, so not deleted: never taken off by itself again.
+    if type(ns.db.absent) == "table" and ns.db.absent[key] then
+        ns.db.absent[key] = nil
+        record.keep = true
+    end
     local _, class = nil, nil
     if UnitClass then _, class = UnitClass("player") end
     record.fullName = FullName() or record.fullName
@@ -66,12 +71,14 @@ local function Glance()
 end
 
 -- Whether a character was removed, here or in another of these addons
--- (AltGlance's x, JunkMate's forget), and hasn't been played since. The game
--- never tells an addon that a character was deleted.
+-- (AltGlance's x, JunkMate's forget) or by ns.CheckAccount, and hasn't been
+-- played since.
 local function Gone(key, record)
     if key == ns.MyKey() then return false end
     local seen = math.max(tonumber(record.seen) or 0, tonumber(type(record.mail) == "table" and record.mail.seen) or 0,
         tonumber(type(Glance()[key]) == "table" and Glance()[key].seen) or 0)
+    local absent = type(ns.db.absent) == "table" and tonumber(ns.db.absent[key])
+    if absent and seen <= absent then return true end
     for _, db in ipairs({ ns.db, type(AltGlanceDB) == "table" and AltGlanceDB or {}, type(JunkMateDB) == "table" and JunkMateDB or {} }) do
         local when = type(db.forgotten) == "table" and tonumber(db.forgotten[key])
         if when and seen <= when then return true end
@@ -114,8 +121,56 @@ function ns.Characters()
     end
     for key, record in pairs(ns.db.chars or {}) do Take(key, record) end
     for key, record in pairs(Glance()) do Take(key, record) end
+    -- Deleted and made again under the same name: only the newer one is real.
+    local function Seen(entry)
+        return math.max(tonumber((ns.db.chars[entry.key] or {}).seen) or 0, tonumber((Glance()[entry.key] or {}).seen) or 0)
+    end
+    local newest = {}
+    for _, entry in ipairs(list) do
+        local other = newest[entry.fullName]
+        if not other or Seen(entry) > Seen(other) then newest[entry.fullName] = entry end
+    end
+    for index = #list, 1, -1 do
+        if newest[list[index].fullName] ~= list[index] then table.remove(list, index) end
+    end
     table.sort(list, function(a, b) return a.fullName < b.fullName end)
     return list
+end
+
+-- What is known of one of your characters, for a tooltip or the strip along
+-- the bottom of the window: AltGlance's notes, else the little kept here.
+function ns.AboutCharacter(tip, key, name)
+    local own, noted = (ns.db.chars or {})[key], Glance()[key]
+    own, noted = type(own) == "table" and own or {}, type(noted) == "table" and noted or {}
+    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[noted.classFile or own.classFile or ""] or {}
+    tip:SetText(name or noted.fullName or own.fullName or "?", color.r or 1, color.g or 1, color.b or 1)
+    local level = tonumber(noted.level) or tonumber(own.level)
+    if level then
+        local xp, most = tonumber(noted.xp), tonumber(noted.xpMax)
+        tip:AddLine(("Level %d%s%s"):format(level, type(noted.class) == "string" and (" " .. noted.class) or "",
+            xp and most and most > 0 and (", %d%% of the way to %d"):format(xp / most * 100, level + 1) or ""), 1, 1, 1)
+    end
+    if tonumber(noted.money) then tip:AddLine("Has " .. ns.MoneyText(noted.money), 1, 1, 1) end
+    local seen = tonumber(noted.seen)
+    if type(noted.zone) == "string" and noted.zone ~= "" then
+        tip:AddLine("Last in " .. noted.zone .. (seen and (", " .. ns.Ago(seen)) or ""), 0.8, 0.8, 0.8)
+    elseif seen then
+        tip:AddLine("Last played " .. ns.Ago(seen), 0.8, 0.8, 0.8)
+    end
+    if tonumber(noted.bagFree) and tonumber(noted.bagTotal) then
+        tip:AddLine(("Bags: %d of %d free"):format(noted.bagFree, noted.bagTotal), 0.8, 0.8, 0.8)
+    end
+    for _, profession in ipairs(type(noted.professions) == "table" and noted.professions or {}) do
+        if type(profession) == "table" and type(profession.name) == "string" and tonumber(profession.level) then
+            tip:AddLine(profession.name .. " " .. profession.level .. (tonumber(profession.max) and (" / " .. profession.max) or ""), 1, 0.82, 0)
+        end
+    end
+    if next(noted) == nil then tip:AddLine("With the AltGlance addon you'd see their gold, professions and more here.", 0.6, 0.6, 0.6, true) end
+end
+
+-- AltGlance may be all that knew the name: kept here for GoneNamed.
+local function KeepName(entry)
+    ns.db.chars[entry.key] = ns.db.chars[entry.key] or { fullName = entry.fullName, faction = ns.MyFaction(), classFile = entry.classFile }
 end
 
 -- Takes a character you no longer have off every list here. Playing them
@@ -125,11 +180,47 @@ function ns.Forget(key)
         if entry.key == key then
             ns.db.forgotten = type(ns.db.forgotten) == "table" and ns.db.forgotten or {}
             ns.db.forgotten[key] = time()
-            -- AltGlance may be all that knew the name: kept here for GoneNamed.
-            ns.db.chars[key] = ns.db.chars[key] or { fullName = entry.fullName, faction = ns.MyFaction(), classFile = entry.classFile }
+            KeepName(entry)
             return entry.fullName
         end
     end
+end
+
+-- Compares your characters with the ones the game says are on the account
+-- (Roster.lua): deleted ones leave every list, and ones it knows again come
+-- back. True when something changed.
+function ns.CheckAccount()
+    if not (ns.db and ns.MyKey() and ns.MyFaction()) then return false end
+    ns.db.absent = type(ns.db.absent) == "table" and ns.db.absent or {}
+    local changed, back, people = false, {}, {}
+    for key in pairs(ns.db.absent) do
+        local record = ns.db.chars[key]
+        if type(record) == "table" and Server(key) == Server(ns.MyKey()) and record.faction == ns.MyFaction()
+            and record.fullName ~= ns.MyFullName() and not ns.CharacterNamed(record.fullName) and ns.OnAccount(record.fullName) then back[#back + 1] = key end
+    end
+    for _, key in ipairs(back) do ns.db.absent[key] = nil; changed = true end
+    for _, entry in ipairs(ns.Characters()) do
+        if not (ns.db.chars[entry.key] or {}).keep and not (Glance()[entry.key] or {}).keep then people[#people + 1] = entry end
+    end
+    local gone, known, unknown = ns.GoneFromAccount(people)
+    ns.db.accountCheck = { at = time(), known = known, unknown = unknown }
+    for _, entry in ipairs(gone) do
+        KeepName(entry)
+        ns.db.absent[entry.key] = time()
+        changed = true
+    end
+    return changed
+end
+
+-- Now, and again once a "no" may be believed. The tabs are drawn again when
+-- somebody went or came back.
+function ns.CheckAccountSoon()
+    local function Check()
+        local ok, changed = ns.Try("CheckAccount", ns.CheckAccount)
+        if ok and changed and ns.H and ns.H.CharactersChanged then ns.Try("CharactersChanged", ns.H.CharactersChanged) end
+    end
+    Check()
+    C_Timer.After(6, Check)
 end
 
 -- Whether a name belongs to a removed character of yours (and not to

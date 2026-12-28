@@ -80,6 +80,22 @@ function H.RefreshAlts()
     right:SetItems(MailRows(chosen.mail), "Nothing known to be waiting.", true)
 end
 
+-- A character, or the mails you sent.
+local function AboutRow(tip, thing)
+    if thing.key ~= "sent" then ns.AboutCharacter(tip, thing.key, thing.name) return end
+    local sent = ns.SentList()
+    tip:SetText("Mail you sent")
+    tip:AddLine("The mails sent from here with MailMate, newest first.", 0.8, 0.8, 0.8, true)
+    if sent[1] then tip:AddLine(("Last one: to %s, %s"):format(sent[1].to, ns.Ago(sent[1].at)), 1, 1, 1) end
+end
+
+-- On the page's buttons: whom they are about.
+local function AboutChosen(tip)
+    for _, entry in ipairs(ns.Characters()) do
+        if entry.key == chosenKey then ns.AboutCharacter(tip, entry.key, entry.fullName) return true end
+    end
+end
+
 function view.build(_, parent)
     left = H.List(parent, {
         noHead = true,
@@ -96,6 +112,7 @@ function view.build(_, parent)
             right:ScrollTo(0)
             H.RefreshAlts()
         end,
+        tip = function(thing, row) H.Tip(row, function(tip) AboutRow(tip, thing) end) end,
     })
     head = H.Text(parent, "GameFontHighlight")
     right = H.List(parent, {
@@ -119,6 +136,8 @@ function view.build(_, parent)
         end
     end, "go")
     H.PadGlyph(writeButton, 1)
+    writeButton:HookScript("OnEnter", function(self) if chosenKey ~= "sent" then H.Tip(self, AboutChosen) end end)
+    writeButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
     writeButton:SetPoint("BOTTOMRIGHT", 0, 0)
     -- For a character you deleted: the game doesn't tell addons.
     removeButton = H.Button(parent, "Remove", 110, function()
@@ -136,6 +155,14 @@ function view.build(_, parent)
         end
         H.RefreshAlts()
     end)
+    removeButton:HookScript("OnEnter", function(self)
+        if chosenKey == "sent" then return end
+        H.Tip(self, function(tip)
+            tip:SetText("Take them off your lists")
+            tip:AddLine("For a character you deleted. Nothing in the game changes, and logging in to them brings them back.", 0.8, 0.8, 0.8, true)
+        end)
+    end)
+    removeButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
     removeButton:SetPoint("RIGHT", writeButton, "LEFT", -8, 0)
     H.OnLayout(function(M)
         local width = 430
@@ -152,6 +179,13 @@ function view.build(_, parent)
     end)
 end
 function view.show() H.RefreshAlts() end
+
+-- Somebody was deleted, or is back (ns.CheckAccount).
+function H.CharactersChanged()
+    H.SendDirty()
+    H.QuickDirty()
+    if H.Current() == "alts" then H.RefreshAlts() end
+end
 function view.target() return left.rows[1] end
 
 ----------------------------------------------------------------------------

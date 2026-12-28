@@ -149,8 +149,10 @@ function view.build(_, parent)
         tip = function(thing, row)
             if not thing.offer then return end
             H.Tip(row, function(tip)
-                tip:SetText(thing.offer.to.fullName)
-                for _, item in ipairs(thing.offer.items) do tip:AddLine(item.name .. (item.count > 1 and (" x" .. item.count) or ""), 1, 1, 1) end
+                local goes = {}
+                for _, item in ipairs(thing.offer.items) do goes[#goes + 1] = item.name .. (item.count > 1 and (" x" .. item.count) or "") end
+                ns.AboutCharacter(tip, thing.offer.to.key, thing.offer.to.fullName)
+                if goes[1] then tip:AddLine("To send: " .. table.concat(goes, ", "), 0.5, 1, 0.5, true) end
             end)
         end,
     })

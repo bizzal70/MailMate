@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0
+
+- **What a thing is, always in sight.** With a controller and no room beside the window for a tooltip, as on a handheld, the window has a strip along the bottom that says what the cursor is on: an item in the game's own words, or what a button does. Nothing to press and nothing covered. With room beside the window, the tooltip sits there. **X Details** opens an item's whole tooltip, with what your other addons add to it; X again puts it away.
+- **Your characters say who they are.** With the cursor on one of your characters (Your characters, Choose who, Quick send) you see level and class, gold, where and when you last played them, free bag space and professions. Most of it comes from the AltGlance addon.
+- **The game's "Equipped" tooltip no longer lies on top of the window** unless you hold Shift or asked for details with X.
+- **Choose who only lists characters you still have.** MailMate now compares your characters with the ones the game says are on your account, so a deleted one leaves Choose who, Quick send, the bank alt and Your characters by itself. Remove is still there to do it by hand.
+- A character you deleted and made again under the same name is listed once.
+- New file: needs a full restart of the game (not just /reload).
+- **With a controller, the hints at the bottom of the window say what each button does right now,** and change as you move. The pictures match your controller: Cross and Circle on PlayStation, A and B on Xbox, Nintendo's own letters.
+
 ## 1.3.0
 
 - **Deleted characters are gone from Choose who.** A character removed in AltGlance or JunkMate also leaves MailMate: your characters, Quick send, the bank alt and "Sent to before".

@@ -2,12 +2,15 @@
 
 A clean mail window for World of Warcraft: Forever, in place of the game's, for keyboard and mouse, controller, or touch.
 
+With a controller, tooltips keep off the window: beside it where there is room. Where there isn't, as on a handheld, a strip along the bottom of the window says what the cursor is on: an item in the game's own words, or what a button does. **X** opens an item's whole tooltip, and X again puts it away.
+
+
 ## What it does
 
 - **Inbox:** every mail with what's in it. Take everything in one press; it counts what really came, and leaves C.O.D. mail and Blizzard's own for you to decide.
 - **Send:** choose who it's for, pick items from a list of your bags, write, send. C.O.D., gold and a first mail to a stranger ask for a second press.
 - **Quick send:** what your other characters can use, with who it's for, sent in a press. With JunkMate and AltGlance installed, their lists are here too.
-- **Your characters:** what waits in each one's mail. Remove takes one you deleted off every list.
+- **Your characters:** what waits in each one's mail. One you deleted leaves every list by itself; Remove does it by hand.
 
 ## Settings
 

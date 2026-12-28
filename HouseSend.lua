@@ -51,7 +51,7 @@ function ns.People()
     local me = ns.MyFullName and ns.MyFullName()
     if type(me) == "string" then seen[me:lower()] = true end
     for _, entry in ipairs(ns.Characters()) do
-        own[#own + 1] = { name = entry.fullName, classFile = entry.classFile,
+        own[#own + 1] = { key = entry.key, name = entry.fullName, classFile = entry.classFile,
             note = bank and bank.key == entry.key and "bank alt" or (entry.level and ("level " .. entry.level) or "") }
     end
     for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent[ns.Side()] or {}) do
@@ -248,7 +248,13 @@ function view.build(_, parent)
         end,
         chosen = function(thing) return (people and thing.name == To()) or (not people and thing.locked) end,
         click = function(thing) H.PickForMail(thing) end,
-        tip = function(thing, row) if not people then H.Tip(row, function(tip) tip:SetBagItem(thing.bag, thing.slot) end, bodyFrame) end end,
+        tip = function(thing, row)
+            if not people then
+                H.Tip(row, function(tip) tip:SetBagItem(thing.bag, thing.slot) end, bodyFrame)
+            elseif thing.key then
+                H.Tip(row, function(tip) ns.AboutCharacter(tip, thing.key, thing.name) end, bodyFrame)
+            end
+        end,
     })
 
     panel = H.Panel(parent)

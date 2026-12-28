@@ -147,6 +147,7 @@ events:SetScript("OnEvent", function(_, event, name)
         ns.MigrateSettings(ns.db)
         if ns.db.welcomed == nil then ns.db.welcomed = not newInstall end
     elseif event == "MAIL_SHOW" then
+        ns.CheckAccountSoon()
         -- Another mail addon is why MailMate's window doesn't open: say so
         -- once a session, so it doesn't look broken.
         local other = ns.db.enabled and not toldOther and ns.OtherMailAddon()
@@ -155,6 +156,7 @@ events:SetScript("OnEvent", function(_, event, name)
             ns.Print(("%s is installed, so MailMate stays out of its way and %s's mail window opens."):format(other, other))
         end
     elseif event == "PLAYER_LOGIN" then
+        C_Timer.After(10, ns.CheckAccountSoon)
         if not ns.db.welcomed then
             ns.db.welcomed = true
             ns.Print("A clean mail window opens at the mailbox. Type /mailmate for settings.")
@@ -176,6 +178,8 @@ SlashCmdList.MAILMATE = function(message)
         ns.Print(("version %s; %s; AltGlance %s; JunkMate %s; other mail addon %s; characters on this side %d."):format(tostring(version),
             ns.db.enabled and "on" or "off", type(AltGlanceDB) == "table" and "yes" or "no",
             type(JunkMate_MailForAlts) == "function" and "yes" or "no", tostring(ns.OtherMailAddon() or "none"), #ns.Characters()))
+        local seen = ns.db.accountCheck
+        ns.Print(("your others here: the game knows %s and doesn't know %s."):format(seen and tostring(seen.known) or "?", seen and tostring(seen.unknown) or "?"))
         ns.Print(ns.H.Info())
         for _, entry in ipairs(type(ns.db.blocked) == "table" and ns.db.blocked or {}) do
             ns.Print("blocked: " .. table.concat({ tostring(entry[1]), tostring(entry[2]), tostring(entry[3]), tostring(entry[4]) }, ", "))

@@ -60,6 +60,16 @@ if "-test" in (ADDON / "MailMate.toc").read_text(encoding="utf-8"):
 # Lua drops a single backslash without an error, so the path breaks and the
 # texture never draws (ZoomPad 0.2.0-0.2.2 shipped an invisible minimap button
 # this way). Fail the run if any addon file has one.
+# What the controller's buttons are called and do (PadHints.lua).
+_hints = lua51.LuaRuntime(unpack_returned_tuples=True)
+_hints.globals().ADDON_DIR = ADDON.as_posix()
+try:
+    _hints.execute((TESTS / "test_hints.lua").read_text(encoding="utf-8"))
+    print("test_hints.lua: ALL PASSED")
+except Exception as error:
+    print(f"test_hints.lua: ERROR: {error}")
+    sys.exit(1)
+
 import re as _re
 _single = _re.compile(r'"Interface\\[A-Za-z]')
 _broken = []

@@ -8,3 +8,4 @@ Mail window for WoW Forever (1.60.x, Retail API; never Classic's). Started 2026-
 - Same realm (server number in the GUID) and faction only, full names only.
 - JunkMate gives its list through `JunkMate_MailForAlts()`. AltGlance is read from `AltGlanceDB`.
 - C.O.D., gold, send back, delete and first mail to a stranger take two presses. Take everything skips C.O.D. and Blizzard mail.
+- Deleted characters (1.4.0): `Roster.lua` is the same file as AltGlance's (see its CLAUDE.md). `ns.CheckAccount` (10 s after login, and at the mailbox) sets `db.absent[key]`; `Gone()` in Chars.lua hides them everywhere.
