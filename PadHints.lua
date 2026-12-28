@@ -321,14 +321,17 @@ local function Answer(owner)
     if not window or not Hints.PadUI() or Fighting() then return nil end
     local room, right, scale = Room(window)
     if room == nil then return nil end
-    if not room and not window.padDetails then
+    -- A window with a strip says it there, wherever the window is.
+    local strip = window.padStrip and window.padStrip.on
+    if (strip or not room) and not window.padDetails then
         held, heldAt = owner, Hints.Current(window)
         BindX(true)
         return false
     end
     held = nil
     GameTooltip:SetOwner(owner, "ANCHOR_NONE")
-    if room then Beside(window, owner, right, scale) else ByTheRow(window, owner); BindX(true) end
+    if room then Beside(window, owner, right, scale) else ByTheRow(window, owner) end
+    if strip or not room then BindX(true) end
     return true
 end
 -- One addon's panel can sit in another's window (AuctionMate's costs in
@@ -365,7 +368,7 @@ end
 function Hints.DetailsWord(window)
     if held and windows[window] then return Visible(held) and "Details" or nil end
     if not (window.padDetails and GameTooltip and GameTooltip.GetOwner) or Mine(GameTooltip) ~= window or not Visible(GameTooltip) then return nil end
-    return Covers(Box(GameTooltip), Box(window)) and "Hide details" or nil
+    return ((window.padStrip and window.padStrip.on) or Covers(Box(GameTooltip), Box(window))) and "Hide details" or nil
 end
 
 -- X: details on for what the cursor is on (and what it comes to next), or
@@ -391,8 +394,9 @@ function Hints.Details()
 end
 
 ---------------------------------------------------------------------------
--- The strip: along the bottom of a window with no room beside it, what the
--- cursor is on, always in sight. Nothing covered and nothing to press
+-- The strip: along the bottom of a window, what the cursor is on, always in
+-- sight with a controller, wherever the window sits (it came and went with
+-- the room beside the window until 28 Dec 2026). Nothing covered and nothing to press
 -- (28 Dec 2026). X Details stays for an item's whole tooltip, with what
 -- other addons add to it and what you're wearing.
 ---------------------------------------------------------------------------
@@ -426,6 +430,17 @@ local function Read(fill)
         left, right = Words(left), Words(right)
         if left then Add(Tint(left, r, g, b) .. (right and ("  " .. Tint(right, r2, g2, b2)) or "")) end
     end
+    -- The strip's own: right under the name, so it's never what doesn't fit.
+    local top = 1
+    function tip:First(text, r, g, b)
+        text = Words(text) and Tint(text, r, g, b)
+        if not text or seen[text] then return end
+        seen[text] = true
+        top = math.min(top, #lines) + 1
+        table.insert(lines, top, text)
+    end
+    -- Something it says is still loading: read again in a moment.
+    function tip:Again() loading = true end
     for method, getter in pairs({ SetBagItem = "GetBagItem", SetItemByID = "GetItemByID", SetHyperlink = "GetHyperlink",
             SetInboxItem = "GetInboxItem", SetSendMailItem = "GetSendMailItem", SetItemKey = "GetItemKey" }) do
         tip[method] = function(_, ...)
@@ -517,11 +532,11 @@ function Hints.Strip(window, up, relayout)
 end
 
 -- For the window's layout, once it has its size without the strip: how much
--- taller it has to be (0: tooltips have room beside it, or no controller).
+-- taller it has to be (0: no controller).
 function Hints.StripHeight(window)
     local strip = window.padStrip
     if not strip then return 0 end
-    local on = Hints.PadUI() and Room(window) == false
+    local on = Hints.PadUI() and true or false
     if on and not strip.on then Clear(strip) end
     strip.on = on
     strip:SetShown(on)
@@ -564,7 +579,7 @@ local function TickStrip(window)
     if not strip then return end
     if not Fighting() and strip.relayout then
         local pad = Hints.PadUI()
-        if (strip.on and not pad) or (not strip.on and pad and Room(window) == false) then Safely(strip.relayout) end
+        if (strip.on and not pad) or (not strip.on and pad) then Safely(strip.relayout) end
     end
     -- An item the game was still loading.
     if strip.on and strip.owner and strip.tries > 0 then

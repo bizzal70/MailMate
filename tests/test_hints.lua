@@ -227,16 +227,21 @@ do
     S.itemLines = function(tip, id) tip:AddLine("For you: Better " .. id) end
     S.Told(b, Item)
     check(Say():find("For you: Better 7", 1, true), "strip: an addon's own lines for an item")
+    -- Why it's there: under the name, whatever else doesn't fit.
+    S.Told(b, function(tip) tip:SetItemByID(7); for i = 1, 40 do tip:AddLine("Line " .. i) end tip:First("Why one"); tip:First("Why two") end)
+    
+    check(Say():find("Item 7.-Why one.-Why two.-Cloth"), "strip: in the order given: " .. Say():sub(1, 200))
     -- Room beside the window, or no controller.
     S.PadUI = function() return false end
     watch.scripts.OnUpdate(watch, 0.25)
     check(laid == 1 and not strip.shown and not S.Told(b, Item), "strip: the controller put down: gone, tooltips as before")
     S.PadUI = function() return true end
     win.w = 500
-    check(S.StripHeight(win) == 0 and not strip.shown, "strip: room beside the window: the tooltip goes there instead")
-    win.w = 800
     watch.scripts.OnUpdate(watch, 0.25)
-    check(laid == 2 and strip.shown, "strip: moved or made bigger: it comes back")
+    check(laid == 2 and strip.shown and S.StripHeight(win) > 0, "strip: the controller back, with room beside the window: it's there all the same")
+    check(S.Told(b, Item) == false and S.Own(b) == false and opened == 0, "strip: and no tooltip opens by itself; X has it")
+    win.w = 800
+    check(S.StripHeight(win) > 0 and strip.shown, "strip: and without room")
     Restore()
 end
 

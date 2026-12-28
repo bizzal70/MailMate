@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- **The strip along the bottom is always there with a controller.** It says what the cursor is on. It used to go away when the window sat at the side of the screen. X still shows the whole tooltip, beside the window when there's room.
+
 ## 1.4.0
 
 - **What a thing is, always in sight.** With a controller and no room beside the window for a tooltip, as on a handheld, the window has a strip along the bottom that says what the cursor is on: an item in the game's own words, or what a button does. Nothing to press and nothing covered. With room beside the window, the tooltip sits there. **X Details** opens an item's whole tooltip, with what your other addons add to it; X again puts it away.
