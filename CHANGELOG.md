@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- **Tips for new players, one at a time.** The first time you use the mail window, a short tip along the bottom says what to do on the page you're on, with a gold frame around the button it means. "Got it" (X on a controller) shows the next one, and each tip comes only once. Tips have their own space, so nothing is covered.
+- **Tips button** at the top of the window: see a page's tips again, or press it while one shows to stop them. If you already had the addon, tips stay away until you press it.
+
 ## 1.4.1
 
 - **The strip along the bottom is always there with a controller.** It says what the cursor is on. It used to go away when the window sat at the side of the screen. X still shows the whole tooltip, beside the window when there's room.

@@ -146,6 +146,9 @@ events:SetScript("OnEvent", function(_, event, name)
         end
         ns.MigrateSettings(ns.db)
         if ns.db.welcomed == nil then ns.db.welcomed = not newInstall end
+        -- The window's tips (PadHints.lua): by themselves for a new player only.
+        if type(ns.db.firstTips) ~= "table" then ns.db.firstTips = { on = newInstall, seen = {} } end
+        if type(ns.db.firstTips.seen) ~= "table" then ns.db.firstTips.seen = {} end
     elseif event == "MAIL_SHOW" then
         ns.CheckAccountSoon()
         -- Another mail addon is why MailMate's window doesn't open: say so

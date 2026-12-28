@@ -565,6 +565,97 @@ do
     ns.db.chars, AltGlanceDB, ns.db.recent, ns.db.absent = savedChars, savedGlance, savedRecent, nil
 end
 
+-- Tips for a new player: one at a time, over the strip, each once.
+do
+    local hints, frame = ns.PadHints, H.Frame()
+    local tips, kept, pad = frame.padTips, ns.db.firstTips, hints.PadUI
+    check(type(kept) == "table" and kept.on == true, "tips: they start by themselves for someone new")
+    local shown, realSize, height, tab = frame.IsVisible, frame.SetSize, nil, H.tab
+    local current, bare = hints.Current, nil
+    frame.IsVisible = function() return true end
+    frame.SetSize = function(_, _, h) height = h end
+    hints.PadUI = function() return false end
+    ns.db.firstTips = { on = false, seen = {} }
+    H.Layout(); bare = height
+    check(not tips.band.__shown and H.stripHeight == 0, "tips: nobody who had the addon before sees one unasked")
+
+    -- Every page has some, short enough, and what they point at is real.
+    for _, key in ipairs({ "inbox", "send", "quick", "alts" }) do
+        local list = H.tipPages[key]
+        check(type(list) == "table" and #list > 0 and #list <= 3, "tips: the " .. key .. " page has a few")
+        local seen = {}
+        for _, tip in ipairs(list or {}) do
+            check(not seen[tip.id] and tip.id:find(key, 1, true) == 1, "tips: " .. tip.id .. " has a name of its own")
+            seen[tip.id] = true
+            check(#tip.text <= 130 and (not tip.text:find("{", 1, true) or tip.mouse or tip.padOnly) and not (tip.mouse or ""):find("{", 1, true),
+                "tips: " .. tip.id .. " is short, and says it without a controller too")
+            local ok, at = pcall(tip.at)
+            check(ok and type(at) == "table" and at.SetPoint ~= nil, "tips: " .. tip.id .. " points at something")
+            check(not tip.when or pcall(tip.when), "tips: " .. tip.id .. " can say if it's time")
+        end
+    end
+
+    -- One at a time, on the page that is open.
+    local page = "send"
+    H.tab = page
+    local list, whens = H.tipPages[page], {}
+    for index, tip in ipairs(list) do whens[index] = tip.when; tip.when = nil end
+    local count = 0
+    for _, tip in ipairs(list) do if not tip.padOnly then count = count + 1 end end
+    H.tipsButton.__scripts.OnClick(H.tipsButton)
+    check(tips.now == list[1] and tips.band.__shown and height > bare, "tips: the Tips button brings the page's, and the window grows for it")
+    check(tips.band.text.__text:find("Tip 1 of " .. count, 1, true) and not tips.band.text.__text:find("{", 1, true), "tips: it says which of how many")
+    local steps = 0
+    while tips.now and steps < 9 do
+        local was = tips.now
+        tips.band.got.__scripts.OnClick(tips.band.got)
+        steps = steps + 1
+        check(tips.now ~= was and ns.db.firstTips.seen[was.id], "tips: Got it, and it doesn't come back")
+    end
+    check(steps == count and not tips.band.__shown and not tips.mark.__shown and height == bare, "tips: after the last the window is as it was")
+
+    -- With a controller X is Got it, unless the cursor is elsewhere.
+    hints.PadUI = function() return true end
+    hints.Current = function() return frame, true end
+    ns.db.firstTips = { on = true, seen = {} }
+    H.Layout()
+    check(tips.now == list[1] and hints.DetailsWord(frame) == "Got it", "tips: with a controller X says Got it")
+    hints.Details()
+    check(ns.db.firstTips.seen[list[1].id] and tips.now ~= list[1], "tips: and X does it")
+    ns.db.firstTips = { on = true, seen = {} }
+    H.Layout()
+    hints.Current = function() return UIParent, false end
+    check(hints.DetailsWord(frame) ~= "Got it", "tips: X is left alone with the cursor in another window")
+    hints.Current = function() return frame, true end
+    -- Not in a fight.
+    local fight = InCombatLockdown
+    InCombatLockdown = function() return true end
+    local was, before = tips.now, height
+    ns.db.firstTips.seen[list[1].id] = true
+    hints.TickTip(frame)
+    check(tips.now == was and height == before and hints.DetailsWord(frame) ~= "Got it", "tips: nothing changes in a fight")
+    InCombatLockdown = fight
+    ns.db.firstTips.seen = {}
+    H.Layout()
+    -- The button again, with one up: no more of them.
+    H.tipsButton.__scripts.OnClick(H.tipsButton)
+    check(ns.db.firstTips.on == false and not tips.now and not tips.band.__shown, "tips: the button stops them")
+    -- What it's about isn't on screen yet: it waits.
+    ns.db.firstTips = { on = true, seen = {} }
+    local ready = false
+    list[1].when = function() return ready end
+    H.Layout()
+    check(not tips.now, "tips: one waits until what it's about is there")
+    ready = true
+    hints.TickTip(frame)
+    check(tips.now == list[1], "tips: and then it comes")
+
+    for index, tip in ipairs(list) do tip.when = whens[index] end
+    ns.db.firstTips, tips.again = { on = false, seen = {} }, nil
+    hints.PadUI, hints.Current, frame.IsVisible, frame.SetSize, H.tab = pad, current, shown, realSize, tab
+    H.Layout()
+end
+
 -- The strip along the bottom of the real window: the controller in use and
 -- no room beside it. The window grows, the pages keep their height.
 do

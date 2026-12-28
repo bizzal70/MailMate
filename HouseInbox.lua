@@ -314,6 +314,13 @@ function view.build(_, parent)
     end)
 end
 
+-- For a new player (PadHints.lua).
+H.AddTips("inbox", {
+    { id = "inbox-all", text = "{Y} takes everything out of your mail. Mail you have to pay for is left for you to decide.",
+        mouse = "This takes everything out of your mail. Mail you have to pay for is left for you to decide.", at = function() return takeAll end, when = function() return takeAll:IsVisible() end },
+    { id = "inbox-one", text = "Or choose one mail to read it and take what you want.", at = function() return list.frame end },
+})
+
 function view.show()
     chosen, taking = nil, nil
     H.RefreshInbox()

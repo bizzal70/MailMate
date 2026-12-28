@@ -668,6 +668,8 @@ function H.Layout()
     -- No room beside it for tooltips: taller, with a strip that says what
     -- the cursor is on. The pages keep their height.
     H.stripHeight = ns.PadHints.StripHeight(frame)
+    -- And a tip for a new player, one at a time, over that.
+    H.stripHeight = H.stripHeight + ns.PadHints.TipHeight(frame, H.FOOT + 4 + H.stripHeight)
     if H.stripHeight > 0 then Size(M.height + H.stripHeight) end
     for _, view in pairs(views) do
         if view.frame then view.frame:SetPoint("BOTTOMRIGHT", -H.PAD, H.FOOT + 4 + H.stripHeight) end
@@ -706,6 +708,11 @@ local function RefreshMoney()
     if moneyText and GetMoney then moneyText:SetText(ns.MoneyText(Call(GetMoney) or 0)) end
 end
 
+-- Tips for a page, first to last (PadHints.lua says what a tip is).
+local tipPages = {}
+function H.AddTips(key, list) tipPages[key] = list end
+H.tipPages = tipPages
+
 function H.AddView(key, build)
     views[key] = { build = build }
 end
@@ -738,6 +745,7 @@ function H.ShowTab(key)
         tabButtons[tab.key].label:SetTextColor(on and 1 or 0.75, on and 0.95 or 0.75, on and 0.8 or 0.75)
     end
     if views[key].show then ns.Try("show " .. key, views[key].show) end
+    ns.PadHints.TickTip(frame)
     H.PadRefresh(views[key].target and views[key].target())
 end
 
@@ -838,6 +846,18 @@ local function Create()
     sizeButton:SetPoint("RIGHT", game, "LEFT", -6, 0)
     H.gameButton, H.closeButton = game, close
     H.sizeButton = sizeButton
+    -- This page's tips again, or no more of them: nothing to type.
+    local tipsButton = H.Button(header, "Tips", 44, function()
+        local up = ns.PadHints.ToggleTips(frame)
+        H.Say(up and "" or "Tips off. Press Tips to see a page's tips again.")
+    end)
+    tipsButton:SetPoint("RIGHT", sizeButton, "LEFT", -6, 0)
+    tipsButton:SetScript("OnEnter", function(self) H.Tip(self, function(tip)
+        tip:SetText("Tips for this page")
+        tip:AddLine("Short ones, one at a time. Press it while one shows to stop them.", 0.8, 0.8, 0.8, true)
+    end) end)
+    tipsButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    H.tipsButton = tipsButton
     sizeButton:SetScript("OnEnter", function(self) H.Tip(self, function(tip)
         tip:SetText("How big rows and buttons are")
         tip:AddLine("Auto is large with a controller and small with a keyboard and mouse. Pick large for a touchscreen.", 0.8, 0.8, 0.8, true)
@@ -858,6 +878,17 @@ local function Create()
     footer:SetPoint("RIGHT", hintText, "LEFT", -12, 0)
     footer:SetWordWrap(false)
     ns.PadHints.Strip(frame, H.FOOT + 4, function() H.Layout() end)
+    ns.PadHints.Tips(frame, {
+        store = function() return ns.db.firstTips end, page = function() return H.tab end, pages = tipPages,
+        button = H.Button, relayout = function() H.Layout() end,
+        refresh = function()
+            -- The cursor was on "Got it", which is gone: back to the page.
+            local at = ns.PadHints.Current(frame)
+            local view = H.tab and views[H.tab]
+            local lost = at and not at:IsVisible()
+            H.PadRefresh(lost and view and view.target and view.target() or nil)
+        end,
+    })
     ns.PadHints.Watch(frame, H.ShowHint)
 
     -- LB and RB press these; they are never on screen.

@@ -397,6 +397,14 @@ function view.build(_, parent)
     end)
 end
 
+-- For a new player (PadHints.lua).
+H.AddTips("send", {
+    { id = "send-who", text = "Start here: choose which character or friend gets it.", at = function() return peopleButton end },
+    { id = "send-items", text = "Then choose things from your bags to put them in the mail.", at = function() return left.frame end },
+    { id = "send-go", text = "{Y} sends it. It asks again if there is gold in it or the name is new.",
+        mouse = "Send asks again if there is gold in it or the name is new.", at = function() return sendButton end },
+})
+
 function view.show()
     ns.Writing(true)
     people = false

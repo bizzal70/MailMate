@@ -230,6 +230,13 @@ function view.build(_, parent)
     end)
 end
 
+-- For a new player (PadHints.lua).
+H.AddTips("quick", {
+    { id = "quick-who", text = "Things your other characters can use, sorted for you. Choose what to send here.", at = function() return left.frame end },
+    { id = "quick-go", text = "{Y} sends everything in the list on the right. Choose something there to keep it.",
+        mouse = "This sends everything in the list above it. Choose something there to keep it.", at = function() return sendButton end },
+})
+
 function view.show()
     skip = {}
     -- What a crafting plan wants comes first.

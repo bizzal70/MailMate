@@ -178,6 +178,13 @@ function view.build(_, parent)
         right.frame:SetPoint("BOTTOMRIGHT", 0, M.button + 8)
     end)
 end
+-- For a new player (PadHints.lua).
+H.AddTips("alts", {
+    { id = "alts-pick", text = "Choose a character to see what is waiting in their mail.", at = function() return left.frame end },
+    { id = "alts-write", text = "{Y} starts a mail to them.",
+        mouse = "This starts a mail to them.", at = function() return writeButton end, when = function() return writeButton.allowed end },
+})
+
 function view.show() H.RefreshAlts() end
 
 -- Somebody was deleted, or is back (ns.CheckAccount).
