@@ -93,7 +93,7 @@ end
 local function Words(f) local label = rawget(f, "label"); return label and type(label.__text) == "string" and label.__text or "" end
 local function ByLabel(start) return Frame(function(f) return Words(f):sub(1, #start) == start and f.__scripts.OnClick end) or error("no button starting " .. start, 2) end
 local function Button(words) return Frame(function(f) return Words(f) == words and f.__scripts.OnClick end) or error("no button says " .. words, 2) end
-local function Click(button) assert(button.allowed ~= false, "pressed a greyed-out button: " .. Words(button)); button.__scripts.OnClick(button) end
+local function Click(button) assert(button.allowed ~= false, "pressed a grayed-out button: " .. Words(button)); button.__scripts.OnClick(button) end
 local function Row(words, nth)
     for _, f in ipairs(Frames()) do
         if rawget(f, "item") and rawget(f, "name") and f.name.__text and f.name.__text:find(words, 1, true) and f.__shown then
@@ -316,6 +316,63 @@ do
     AuctionMate_ForMail = function() error("broken") end
     check(ns.Offers()[1].key == "plan", "gifts: trouble in AuctionMate changes nothing here")
     AuctionMate_ForMail, bag[18], bag[19] = nil, nil, nil
+    H.ShowTab("send"); H.ShowTab("quick")
+end
+-- 1.6.1: what you keep, and what another character needs.
+do
+    local plan, needs = AltGlanceDB.plan, JunkMate_MailForAlts
+    AltGlanceDB.plan = nil
+    H.ShowTab("send"); H.ShowTab("quick")
+    check(Said("What goes to Crafter Wolf") and Said("Linen Cloth") and Said("Send 1 stack"), "opens on what one of your characters needs")
+    check(Said("Crafter") and Said("Tailoring"), "with a name short enough to leave room for the profession")
+    local view = H.View("quick")
+    check(view.back() == true and Said("What goes") and not Said("What goes to"), "B: by kind")
+    local bank = ns.BankAlt()
+    local all = #ns.Materials()
+    check(Said(("Send %d stacks"):format(all)), "your bank alt is sent everything")
+    ns.SetBankAlt(nil)
+    ns.SetQuickTarget(bank.key)
+    H.RefreshQuick()
+    check(Said(("Send %d stacks"):format(all - 1)) and Said("for Crafter"), "anyone else isn't sent what another one needs, and it says for whom")
+    Click(Quick("Linen Cloth"))
+    check(Said(("Send %d stacks"):format(all)), "a press sends it anyway")
+    Click(Quick("Linen Cloth"))
+    check(Said(("Send %d stacks"):format(all - 1)), "and another leaves it out again")
+    JunkMate_IsKept = function(id) return id == 2589 end
+    H.RefreshQuick()
+    check(Said("you keep it") and #ns.Materials() < all, "what you keep in JunkMate stays, and says why")
+    for _, item in ipairs((ns.Materials())) do check(item.id ~= 2589, "no kept thing is among them") end
+    check(#ns.Offers() == 0, "nor offered to the one who needs it")
+    H.ShowTab("send"); H.ShowTab("quick")
+    check(Said("What goes") and not Said("What goes to"), "nobody needs anything: by kind")
+    JunkMate_IsKept = function() error("different") end
+    check(not ns.Kept(2589), "JunkMate misbehaving is no trouble")
+    JunkMate_IsKept = nil
+    -- The one shown is sent: the next one comes up.
+    JunkMate_MailForAlts = function() return { { fullName = "Crafter Wolf", profession = "Tailoring", items = { { bag = 0, slot = 1, itemID = 2589 } } },
+        { fullName = "Bank Wolf", profession = "Mining", items = { { bag = 0, slot = 2, itemID = bag[2].itemID } } } } end
+    H.ShowTab("send"); H.ShowTab("quick")
+    check(Said("What goes to Crafter Wolf"), "two of them: the first")
+    local gone = bag[1]; bag[1] = nil
+    H.RefreshQuick()
+    check(Said("What goes to Bank Wolf"), "once it's sent, the next")
+    -- The last one is sent: a press too many sends nothing.
+    JunkMate_MailForAlts = nil
+    H.RefreshQuick()
+    local mails = Count("SendMail")
+    check(Said("All sent. Press a line to send it too.") and not Said("What goes to"), "after the last one, the rest waits")
+    H.PressQuick()
+    check(Count("SendMail") == mails and not ns.Running(), "and another press sends nothing")
+    H.RefreshQuick()
+    check(Said("All sent."), "also once the bags are looked at again")
+    local line = Quick(NAMES[bag[2].itemID])
+    Click(line)
+    check(Said("Send 1 stack"), "a line you press can go")
+    H.ShowTab("send"); H.ShowTab("quick")
+    check(not Said("All sent.") and Said("Press a line to leave it out this time."), "opened again: as usual")
+    bag[1] = gone
+    AltGlanceDB.plan, JunkMate_MailForAlts = plan, needs
+    ns.SetBankAlt(bank.key)
     H.ShowTab("send"); H.ShowTab("quick")
 end
 Click(ByLabel("Send 1 stack"))

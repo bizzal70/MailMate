@@ -29,7 +29,7 @@ for name, what in pairs({ AUCTION_EXPIRED_MAIL_SUBJECT = "expired", AUCTION_REMO
         SUBJECTS[#SUBJECTS + 1] = { what = what, pattern = "^" .. text:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"):gsub("%%s", "(.+)") .. "$" }
     end
 end
-local WORDS = { expired = "Didn't sell", cancelled = "Cancelled", outbid = "Outbid", sale = "Sold", bought = "Bought", pending = "Sold, money on its way" }
+local WORDS = { expired = "Didn't sell", cancelled = "Canceled", outbid = "Outbid", sale = "Sold", bought = "Bought", pending = "Sold, money on its way" }
 
 function ns.Header(index)
     if not GetInboxHeaderInfo then return nil end

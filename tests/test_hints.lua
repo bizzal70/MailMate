@@ -76,7 +76,7 @@ buy.label = Frame("FontString"); buy.label.text = "|cffffffffBuy now|r"
 close.label = Frame("FontString"); close.label.text = "x"
 check(Hints.Line(window) == "{B} Close", "before the cursor is anywhere, only B")
 current = buy
-check(Hints.Line(window) == "{A} Buy now    {B} Close", "on a button, A says that button's words, without colour codes")
+check(Hints.Line(window) == "{A} Buy now    {B} Close", "on a button, A says that button's words, without color codes")
 current = row
 check(Hints.Line(window, { go = buy }) == "{A} Choose    {Y} Buy now    {B} Close", "on a row, A chooses; Y says what the green button does")
 current = buy
@@ -96,9 +96,9 @@ row.padDoes = nil; row.text = "A very long name of an item that would fill the b
 check(Hints.Line(window):find("{A} Choose", 1, true) == 1, "words too long for the bar are left out")
 row.text = nil
 buy.disabled = true; current = buy
-check(Hints.Line(window) == "{B} Close", "a greyed-out button isn't offered")
+check(Hints.Line(window) == "{B} Close", "a grayed-out button isn't offered")
 current = row
-check(Hints.Line(window, { go = buy }) == "{A} Choose    {B} Close", "nor is a greyed-out green button")
+check(Hints.Line(window, { go = buy }) == "{A} Choose    {B} Close", "nor is a grayed-out green button")
 current = buy
 buy.disabled = nil
 check(Hints.Line(window, { front = "{LB}{RB} Tabs", back = "{LT}{RT} Bags", close = "Back" }) == "{LB}{RB} Tabs    {A} Buy now    {LT}{RT} Bags    {B} Back", "a window can add hints of its own")

@@ -11,24 +11,61 @@ local view = H.View("quick")
 
 local left, right, toText, prev, nextButton, bankButton, head, note, sendButton
 local offerKey               -- the offer chosen, or nil: materials by kind
-local skip = {}              -- "bag:slot:id" left out this time
+local skip = {}              -- "bag:slot:id" -> left out this time (true), or sent anyway (false)
+local allSent = false        -- the last of your characters' lists has just gone: the rest waits to be picked
 local dirty = false
 local shown                  -- what Send would do now: { to, subject, items }
 
 local function Mark(item) return item.bag .. ":" .. item.slot .. ":" .. item.id end
+
+-- "Anna" for Anna Wolf, unless another of your characters is an Anna too.
+local function Short(entry)
+    local first = entry.fullName:match("^%S+") or entry.fullName
+    for _, other in ipairs(ns.Characters()) do
+        if other.key ~= entry.key and other.fullName:match("^%S+") == first then return entry.fullName end
+    end
+    return first
+end
+
+-- What another character needs, while sending by kind: Mark -> their name.
+-- Your bank alt is sent everything.
+local function ForOthers(offers, target)
+    local others, bank = {}, ns.BankAlt()
+    if not target or (bank and bank.key == target.key) then return others end
+    for _, offer in ipairs(offers) do
+        for _, item in ipairs(offer.to.key ~= target.key and offer.items or {}) do others[Mark(item)] = Short(offer.to) end
+    end
+    for _, offer in ipairs(offers) do   -- the chosen one needs it too
+        for _, item in ipairs(offer.to.key == target.key and offer.items or {}) do others[Mark(item)] = nil end
+    end
+    return others
+end
 
 local function Work()
     local materials, kept, counts, unread = ns.Materials()
     local offers = ns.Offers()
     local offer
     for _, each in ipairs(offers) do if each.key == offerKey then offer = each end end
-    if not offer then offerKey = nil end
+    -- The one shown is sent: on to the next.
+    if offerKey and not offer then
+        offer = offers[1]
+        allSent = offer == nil
+    end
+    offerKey = offer and offer.key or nil
     local target
     if offer then target = offer.to else target = ns.QuickTarget() end
     local items, all = {}, offer and offer.items or materials
-    for _, item in ipairs(all) do if not skip[Mark(item)] then items[#items + 1] = item end end
+    local others = offer and {} or ForOthers(offers, target)
+    local bank = ns.BankAlt()
+    local waits = allSent and not offer and not (target and bank and bank.key == target.key)
+    local out = {}
+    for _, item in ipairs(all) do
+        local mark = Mark(item)
+        if skip[mark] == nil then out[mark] = waits or others[mark] ~= nil else out[mark] = skip[mark] end
+        if not out[mark] then items[#items + 1] = item end
+    end
     return { to = target, subject = offer and offer.subject or "Materials", items = items, all = all, kept = offer and {} or kept,
-        counts = counts, unread = offer and {} or unread, offers = offers, offer = offer }
+        out = out, waits = waits, others = others, counts = counts, unread = offer and {} or unread, offers = offers, offer = offer }
 end
 
 function H.RefreshQuick()
@@ -49,7 +86,8 @@ function H.RefreshQuick()
     if #work.offers > 0 then
         rows[#rows + 1] = { head = "For your characters" }
         for _, offer in ipairs(work.offers) do
-            rows[#rows + 1] = { offer = offer, name = offer.label, note = ("%s, %d"):format(offer.note, #offer.items) }
+            rows[#rows + 1] = { offer = offer, name = offer.label == offer.to.fullName and Short(offer.to) or offer.label,
+                note = offer.note, count = #offer.items }
         end
     end
     rows[#rows + 1] = { head = "Materials, by kind" }
@@ -74,14 +112,14 @@ function H.RefreshQuick()
     bankButton:Allow(to ~= nil)
 
     local preview = {}
-    for _, item in ipairs(work.all) do preview[#preview + 1] = { item = item, name = item.name, skipped = skip[Mark(item)] } end
+    for _, item in ipairs(work.all) do preview[#preview + 1] = { item = item, name = item.name, skipped = work.out[Mark(item)], other = work.others[Mark(item)] } end
     if #work.kept > 0 then
         preview[#preview + 1] = { head = "Kept in your bags" }
         for _, each in ipairs(work.kept) do preview[#preview + 1] = { item = each.item, name = each.item.name, kept = each.why } end
     end
     right:SetItems(preview, not to and ns.NobodyReason() or (anyOn and "None of those kinds are in your bags." or "Turn on a kind of material on the left."), true)
     head:SetText(work.offer and ("What goes to %s"):format(work.offer.to.fullName) or "What goes")
-    note:SetText(#work.unread > 0 and "A quest goal couldn't be read, so nothing is kept for it." or (#work.all > 0 and "Press a line to leave it out this time." or ""))
+    note:SetText(#work.unread > 0 and "A quest goal couldn't be read, so nothing is kept for it." or (#work.all > 0 and (work.waits and "All sent. Press a line to send it too." or "Press a line to leave it out this time.") or ""))
 
     local count = #work.items
     local batches = math.ceil(count / ns.SEND_SLOTS)
@@ -111,13 +149,14 @@ end
 local function StepTo(by)
     local _, list, index = ns.QuickTarget()
     if #list == 0 then return end
+    allSent = false
     ns.SetQuickTarget(list[((index or 1) - 1 + by) % #list + 1].key)
     H.RefreshQuick()
 end
 
 local function PickLeft(thing)
     if ns.Running() then return end
-    skip = {}
+    skip, allSent = {}, false
     if thing.offer then
         offerKey = offerKey ~= thing.offer.key and thing.offer.key or nil
     elseif offerKey then
@@ -137,6 +176,7 @@ function view.build(_, parent)
         fill = function(row, thing)
             if thing.offer then
                 row.name:SetText(thing.name .. "  |cffbbbbbb" .. thing.note .. "|r")
+                row.count:SetText(tostring(thing.count))
             else
                 row.name:SetText(thing.name)
                 row.count:SetText(thing.count > 0 and tostring(thing.count) or "")
@@ -183,12 +223,12 @@ function view.build(_, parent)
             row.icon:SetDesaturated((thing.skipped or thing.kept) and true or false)
             row.name:SetText(thing.name .. (thing.item.count > 1 and (" x" .. thing.item.count) or ""))
             if thing.skipped or thing.kept then row.name:SetTextColor(0.55, 0.55, 0.55) else row.name:SetTextColor(H.QualityColor(thing.item.quality)) end
-            row.state:SetText(thing.kept and ("|cffbbbbbb" .. thing.kept .. "|r") or (thing.skipped and "|cffffb040left out|r" or ""))
+            row.state:SetText(thing.kept and ("|cffbbbbbb" .. thing.kept .. "|r") or (thing.skipped and (thing.other and "|cffbbbbbbfor " .. thing.other .. "|r" or "|cffffb040left out|r") or ""))
         end,
         click = function(thing)
             if thing.kept or ns.Running() then return end
             local mark = Mark(thing.item)
-            skip[mark] = not skip[mark] or nil
+            skip[mark] = not thing.skipped
             H.RefreshQuick()
         end,
         tip = function(thing, row) H.Tip(row, function(tip) tip:SetBagItem(thing.item.bag, thing.item.slot) end) end,
@@ -238,12 +278,11 @@ H.AddTips("quick", {
 })
 
 function view.show()
-    skip = {}
-    -- Gear bought for one of them comes first, then what a crafting plan wants.
-    offerKey = nil
-    for _, offer in ipairs(ns.Offers()) do
-        if not offerKey and (offer.key == "plan" or offer.key:find("^gift ")) then offerKey = offer.key end
-    end
+    skip, allSent = {}, false
+    -- Gear bought for one of them comes first, then what a crafting plan wants,
+    -- then what each one's professions need; by kind when there's none.
+    local first = ns.Offers()[1]
+    offerKey = first and first.key or nil
     H.RefreshQuick()
 end
 function view.target() return sendButton.allowed and sendButton or left.rows[2] end

@@ -188,6 +188,14 @@ function ns.PlanWants(item)
     return ok and lines ~= nil
 end
 
+-- On JunkMate's keep list (0.56.0+, the padlock): never offered to send. You
+-- can still put it on a mail yourself on the Send tab.
+function ns.Kept(id)
+    if type(JunkMate_IsKept) ~= "function" then return false end
+    local ok, kept = pcall(JunkMate_IsKept, id)
+    return ok and kept == true
+end
+
 -- Materials by kind. The items to send, what was kept ({ name, count, why }),
 -- and how many stacks there are of each kind, on or off.
 function ns.Materials()
@@ -203,7 +211,9 @@ function ns.Materials()
                     counts[kind.key] = (counts[kind.key] or 0) + 1
                     if on[kind.key] then
                         local okUse, use = ns.Try("OwnUse", ns.OwnUse, item.id)
-                        if ns.PlanWants(item) then
+                        if ns.Kept(item.id) then
+                            kept[#kept + 1] = { item = item, why = "you keep it" }
+                        elseif ns.PlanWants(item) then
                             kept[#kept + 1] = { item = item, why = "your plan wants it worn" }
                         elseif needs[item.name] and (held[item.name] or 0) < needs[item.name] then
                             held[item.name] = (held[item.name] or 0) + item.count
@@ -287,7 +297,7 @@ local function Gifts(offers)
         local to = people[gift.to]
         for _, item in ipairs(to and bags or {}) do
             local mark = item.bag .. ":" .. item.slot
-            if not used[mark] and not item.locked and item.id == gift.id and (not gift.name or item.name == gift.name) then
+            if not used[mark] and not item.locked and not ns.Kept(item.id) and item.id == gift.id and (not gift.name or item.name == gift.name) then
                 used[mark] = true
                 local offer = byKey[to.key]
                 if not offer then
@@ -312,7 +322,7 @@ function ns.Offers()
         if to then
             local items, stacks, order = {}, {}, {}
             for _, item in ipairs(ns.BagItems()) do
-                if not item.locked and needs[item.id] then
+                if not item.locked and needs[item.id] and not ns.Kept(item.id) then
                     if not stacks[item.id] then stacks[item.id] = {}; order[#order + 1] = item.id end
                     table.insert(stacks[item.id], item)
                 end
@@ -334,7 +344,7 @@ function ns.Offers()
             local wanted = {}
             for _, item in ipairs(need.items or {}) do wanted[item.bag .. ":" .. item.slot] = item.itemID end
             for _, item in ipairs(ns.BagItems()) do
-                if not item.locked and wanted[item.bag .. ":" .. item.slot] == item.id then items[#items + 1] = item end
+                if not item.locked and not ns.Kept(item.id) and wanted[item.bag .. ":" .. item.slot] == item.id then items[#items + 1] = item end
             end
             if to and #items > 0 then
                 offers[#offers + 1] = { key = "alt " .. to.key .. tostring(need.profession), label = to.fullName, note = tostring(need.profession),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+
+- **Quick send leaves alone what you keep.** Items with JunkMate's padlock are never in the list to send; they show under "Kept in your bags". You can still mail one yourself on the Send tab.
+- **It opens on what your other characters need,** when JunkMate knows, one character at a time. Once that is sent, the next one comes up. After the last one, nothing else goes until you pick it, so one press too many sends nothing.
+- **Sending by kind no longer takes what another character needs.** Those lines say who they are for and stay behind; press one to send it anyway. Your bank alt still gets everything.
+- The list of your characters has room for the profession and the number of stacks.
+- American spelling throughout.
+
 ## 1.6.0
 
 - **Gear you bought for another character is ready to mail.** With AuctionMate 1.19.0, buy something for one of your other characters on its Upgrades tab, take it out of your mail, and Quick send opens with it: one press sends it to them.
@@ -42,7 +50,7 @@
 
 ## 1.2.1
 
-- Chat lines now start with the suite's gold-brown name colour, the same as the rest of Bizzal's Forever addons.
+- Chat lines now start with the suite's gold-brown name color, the same as the rest of Bizzal's Forever addons.
 - The Options window's ticks and outlines use the suite's gold-brown, like the other addons' Options.
 - Under the hood: a chat line given a number or nothing no longer causes a Lua error.
 - Under the hood: README refreshed: how to pick your bank alt (Make bank alt, or the Bank alt row in the options); "More from this author" list refreshed.
@@ -86,7 +94,7 @@
 
 - **Closed in a fight:** the game is told the window has gone as soon as the fight is over, which frees the controller's buttons and the X prompt (before, the screen had to be tapped).
 - **The game's yellow pointer** is put away if it stays on screen after the window closes.
-- Y passes over a greyed-out green button.
+- Y passes over a grayed-out green button.
 
 ## 1.0.0
 
