@@ -274,8 +274,37 @@ function ns.StacksFor(stacks, short)
     return chosen
 end
 
+-- Gear bought for your other characters: AuctionMate keeps whom each piece is
+-- for ({ to = key, id, name }). The ones in your bags, by character.
+local function Gifts(offers)
+    if type(AuctionMate_ForMail) ~= "function" then return end
+    local ok, gifts = pcall(AuctionMate_ForMail)
+    if not ok or type(gifts) ~= "table" or #gifts == 0 then return end
+    local people, byKey, used = {}, {}, {}
+    for _, entry in ipairs(ns.Characters()) do people[entry.key] = entry end
+    local bags = ns.BagItems()
+    for _, gift in ipairs(gifts) do
+        local to = people[gift.to]
+        for _, item in ipairs(to and bags or {}) do
+            local mark = item.bag .. ":" .. item.slot
+            if not used[mark] and not item.locked and item.id == gift.id and (not gift.name or item.name == gift.name) then
+                used[mark] = true
+                local offer = byKey[to.key]
+                if not offer then
+                    offer = { key = "gift " .. to.key, label = to.fullName, note = "gear you bought", to = to, subject = "Gear for you", items = {} }
+                    byKey[to.key] = offer
+                    offers[#offers + 1] = offer
+                end
+                offer.items[#offer.items + 1] = item
+                break
+            end
+        end
+    end
+end
+
 function ns.Offers()
     local offers = {}
+    ns.Try("Gifts", Gifts, offers)
     local needs, crafter = ns.PlanNeeds()
     if needs then
         local to

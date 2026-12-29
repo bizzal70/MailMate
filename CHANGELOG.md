@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- **Gear you bought for another character is ready to mail.** With AuctionMate 1.19.0, buy something for one of your other characters on its Upgrades tab, take it out of your mail, and Quick send opens with it: one press sends it to them.
+- **Deleted characters go by themselves on small accounts too.** With only one or two other characters, a deleted one used to stay until you removed it by hand. Now it goes the next day you play, once the addon has seen it on your account.
+- **Nothing is kept of a deleted character.** They used to be hidden with their record kept; now it is erased.
+
 ## 1.5.0
 
 - **Tips for new players, one at a time.** The first time you use the mail window, a short tip along the bottom says what to do on the page you're on, with a gold frame around the button it means. "Got it" (X on a controller) shows the next one, and each tip comes only once. Tips have their own space, so nothing is covered.

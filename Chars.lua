@@ -202,13 +202,21 @@ function ns.CheckAccount()
     for _, entry in ipairs(ns.Characters()) do
         if not (ns.db.chars[entry.key] or {}).keep and not (Glance()[entry.key] or {}).keep then people[#people + 1] = entry end
     end
-    local gone, known, unknown = ns.GoneFromAccount(people)
+    ns.db.known = type(ns.db.known) == "table" and ns.db.known or {}
+    local gone, known, unknown = ns.GoneFromAccount(people, ns.db.known)
     ns.db.accountCheck = { at = time(), known = known, unknown = unknown }
     for _, entry in ipairs(gone) do
         KeepName(entry)
         ns.db.absent[entry.key] = time()
         changed = true
     end
+    -- Names sent to before: a removed character's goes too.
+    for side, names in pairs(type(ns.db.recent) == "table" and ns.db.recent or {}) do
+        if side == ns.Side() then
+            for index = #names, 1, -1 do if ns.GoneNamed(names[index]) then table.remove(names, index) end end
+        end
+    end
+    if #ns.EraseGone(ns.db, { "chars", "mailTo", "sent", "bankAlt" }) > 0 then changed = true end
     return changed
 end
 
@@ -219,8 +227,7 @@ function ns.CheckAccountSoon()
         local ok, changed = ns.Try("CheckAccount", ns.CheckAccount)
         if ok and changed and ns.H and ns.H.CharactersChanged then ns.Try("CharactersChanged", ns.H.CharactersChanged) end
     end
-    Check()
-    C_Timer.After(6, Check)
+    ns.AskAccount(Check)
 end
 
 -- Whether a name belongs to a removed character of yours (and not to

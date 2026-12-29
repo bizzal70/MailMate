@@ -10,7 +10,7 @@ With a controller, tooltips keep off the window: beside it where there is room. 
 - **Inbox:** every mail with what's in it. Take everything in one press; it counts what really came, and leaves C.O.D. mail and Blizzard's own for you to decide.
 - **Tips for new players,** one at a time: a short line says what to do on the page, with a gold frame around the button it means. The Tips button shows them again.
 - **Send:** choose who it's for, pick items from a list of your bags, write, send. C.O.D., gold and a first mail to a stranger ask for a second press.
-- **Quick send:** what your other characters can use, with who it's for, sent in a press. With JunkMate and AltGlance installed, their lists are here too.
+- **Quick send:** what your other characters can use, with who it's for, sent in a press. With JunkMate and AltGlance installed, their lists are here too, and with AuctionMate, the gear you bought for each of them.
 - **Your characters:** what waits in each one's mail. One you deleted leaves every list by itself; Remove does it by hand.
 
 ## Settings

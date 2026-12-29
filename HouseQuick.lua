@@ -239,9 +239,11 @@ H.AddTips("quick", {
 
 function view.show()
     skip = {}
-    -- What a crafting plan wants comes first.
+    -- Gear bought for one of them comes first, then what a crafting plan wants.
     offerKey = nil
-    for _, offer in ipairs(ns.Offers()) do if offer.key == "plan" then offerKey = "plan" end end
+    for _, offer in ipairs(ns.Offers()) do
+        if not offerKey and (offer.key == "plan" or offer.key:find("^gift ")) then offerKey = offer.key end
+    end
     H.RefreshQuick()
 end
 function view.target() return sendButton.allowed and sendButton or left.rows[2] end

@@ -298,6 +298,26 @@ JunkMate_MailForAlts = function() return { { fullName = "Crafter Wolf", professi
 H.ShowTab("quick")
 check(Said("What goes to Crafter Wolf") and Said("Send 1 stack"), "a crafting plan's materials come first")
 check(#ns.Offers() == 2, "JunkMate's offers for your own here, never another realm's")
+-- 1.6.0: gear AuctionMate says was bought for one of them.
+do
+    local crafter
+    for _, entry in ipairs(ns.Characters()) do if entry.fullName == "Crafter Wolf" then crafter = entry.key end end
+    CLASS[81], NAMES[81] = { 2, 7 }, "Axe"
+    bag[18] = { itemID = 81, stackCount = 1, quality = 2, hyperlink = "|h[Axe of the Bear]|h" }
+    bag[19] = { itemID = 81, stackCount = 1, quality = 2, hyperlink = "|h[Axe of the Owl]|h" }
+    local gifts = { { to = crafter, id = 81, name = "Axe of the Owl" }, { to = "Player-9-0001", id = 81, name = "Axe of the Bear" } }
+    AuctionMate_ForMail = function() return gifts end
+    H.ShowTab("send"); H.ShowTab("quick")
+    local offer = ns.Offers()[1]
+    check(offer.key == "gift " .. crafter and #offer.items == 1 and offer.items[1].slot == 19, "gifts: the very one bought, for the one it was bought for, before a crafting plan")
+    check(Said("What goes to Crafter Wolf") and Said("Axe of the Owl") and Said("gear you bought"), "gifts: ready on Quick send")
+    bag[19].isBound = true
+    check(ns.Offers()[1].key ~= "gift " .. crafter, "gifts: not once it's bound")
+    AuctionMate_ForMail = function() error("broken") end
+    check(ns.Offers()[1].key == "plan", "gifts: trouble in AuctionMate changes nothing here")
+    AuctionMate_ForMail, bag[18], bag[19] = nil, nil, nil
+    H.ShowTab("send"); H.ShowTab("quick")
+end
 Click(ByLabel("Send 1 stack"))
 Fire("MAIL_FAILED")
 check(not ns.Running() and #ns.OnMail() == 0 and Said("refused"), "a refused mail ends it with an empty mail")
