@@ -58,9 +58,19 @@ function Hints.Atlas(key)
 end
 
 -- "xbox", "ps" or "switch": told by the picture the game would show.
-function Hints.Style()
+local function Pictures()
     local atlas = Hints.Atlas("A") or ""
     return atlas:find("^gamepad%-ps") and "ps" or atlas:find("^gamepad%-switch") and "switch" or "xbox"
+end
+
+-- With its controller menus off, the game shows the plain set for every
+-- controller. Then the controller itself is asked, as the game does.
+local LABELS = { Shapes = "ps", Reverse = "switch" }
+function Hints.Style()
+    local style = Pictures()
+    if style ~= "xbox" or not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return style end
+    local ok, device = pcall(function() return C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID()) end)
+    return ok and type(device) == "table" and LABELS[device.labelStyle or ""] or style
 end
 
 function Hints.Name(key)
@@ -70,9 +80,10 @@ end
 -- "{A} Choose" with pictures (size: how tall, for the text it's in).
 function Hints.Fill(text, size)
     size = size or 26
+    local right = Pictures() == Hints.Style()   -- else the name: no picture of another controller
     return (text:gsub("{(%u+)}", function(key)
         if not KEYS[key] then return nil end
-        local atlas = Hints.Atlas(key)
+        local atlas = right and Hints.Atlas(key)
         return atlas and ("|A:%s:%d:%d:0:0|a"):format(atlas, size, size) or Hints.Name(key)
     end))
 end

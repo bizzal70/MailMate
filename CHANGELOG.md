@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2
+
+- **Fixed: with a controller connected, the chat box could lose the keyboard while you were typing,** and your next keys opened windows instead. The check that frees a stuck controller now waits until you are done typing. Thanks to kakaum for the detailed report.
+- **Your controller's own button names everywhere:** PlayStation and Nintendo controllers get their own button names in X's texts.
+
 ## 1.6.1
 
 - **Quick send leaves alone what you keep.** Items with JunkMate's padlock are never in the list to send; they show under "Kept in your bags". You can still mail one yourself on the Send tab.

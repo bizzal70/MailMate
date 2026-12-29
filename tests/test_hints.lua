@@ -66,6 +66,24 @@ check(Hints.Fill("{A} Buy") == "A Buy", "a picture this game doesn't have: the n
 art = true
 ns = {}; assert(loadfile(ADDON_DIR .. "/PadHints.lua"))("Test", ns); Hints = ns.PadHints
 
+-- The game's controller menus off: its pictures are the plain ones, whatever
+-- the controller. The controller itself says which it is.
+do
+    local label
+    C_GamePad = { GetActiveDeviceID = function() return 1 end, GetDeviceMappedState = function() return label and { labelStyle = label } or nil end }
+    label = "Shapes"
+    check(Hints.Style() == "ps" and Hints.Fill("{B} closes, {LB}", 20) == "Circle closes, L1", "menus off, PlayStation: Circle, not a picture of B")
+    label = "Reverse"
+    check(Hints.Fill("{B} closes", 20) == "A closes", "menus off, Nintendo: the letter on that button")
+    label = "Letters"
+    check(Hints.Fill("{B}", 20):find("buttonb", 1, true), "menus off, Xbox: the picture as before")
+    label = nil
+    check(Hints.Style() == "xbox", "no controller: Xbox names")
+    C_GamePad.GetDeviceMappedState = function() error("no") end
+    check(Hints.Style() == "xbox", "and a surprise from the game is no error")
+    C_GamePad = nil
+end
+
 -- What the buttons do now.
 local window, other = Frame("Frame"), Frame("Frame")
 local inner = Frame("Frame", window)

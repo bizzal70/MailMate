@@ -105,4 +105,39 @@ check(first.PadStuck(state) == false, "the ring menu open: not stuck")
 check(first.PadStuck({ none = true, frames = {}, open = 0 }) == false, "no controller manager: never stuck")
 check(first.PadStuck({ frames = { "X (hidden)" }, open = 0 }) == true, "a window held but gone: stuck")
 
+-- Typing: the game holds the chat window while its box has the keyboard. With
+-- that window itself not showing, it looked like a leftover; letting go of it
+-- made the game clear the box in the middle of a sentence (MailMate issue 1).
+do
+    local tick, now, focus, cleared = nil, 100, nil, 0
+    for _, entry in ipairs(scripts) do
+        if entry[2] == "OnUpdate" then tick = entry; break end      -- the first loaded: it leads
+    end
+    GetTime = function() return now end
+    GetCurrentKeyBoardFocus = function() return focus end
+    GamepadRadial.IsShown = function() return false end
+    local chat = { GetName = function() return "ChatFrame1" end, IsShown = function() return false end }
+    GamepadMode = GamepadMode or {}
+    local keep = GamepadMode.FrameControlsManager
+    local manager = { shownFrames = { chat }, focusedFrame = chat, isUIFocused = true }
+    function manager:FrameHidden(frame)
+        for index, held in ipairs(self.shownFrames) do
+            if held == frame then table.remove(self.shownFrames, index); focus = nil; cleared = cleared + 1; break end
+        end
+    end
+    function manager:GetShownFrameCount() return #self.shownFrames end
+    GamepadMode.FrameControlsManager = manager
+    first.db.padStuck = nil
+    local function Seconds(n) for _ = 1, n do now = now + 1; tick[3](tick[1], 1) end end
+    focus = {}
+    Seconds(30)
+    check(cleared == 0 and focus ~= nil and first.db.padStuck == nil, "typing for half a minute: the chat box keeps the keyboard")
+    focus = nil
+    Seconds(1)
+    check(cleared == 0, "done typing: the wait starts over")
+    Seconds(4)
+    check(cleared == 1 and #manager.shownFrames == 0 and #first.db.padStuck == 1, "nobody typing: a real leftover is still let go")
+    GamepadMode.FrameControlsManager = keep
+end
+
 if failed > 0 then error(failed .. " check(s) failed") end

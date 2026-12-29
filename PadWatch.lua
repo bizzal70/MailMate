@@ -210,11 +210,20 @@ local function Release()
     return #gone
 end
 
+-- Someone is typing. The game then holds the chat window, which can look like
+-- a leftover; letting go of it would take the keyboard from the box.
+local function Typing()
+    if not GetCurrentKeyBoardFocus then return false end
+    local ok, box = pcall(GetCurrentKeyBoardFocus)
+    return ok and box ~= nil
+end
+
 local stuckSince, noted = nil, false
 local function Check()
     Hook()
     if not (ns.db and H and H.PadUI and H.PadUI()) then return end
     if InCombatLockdown and InCombatLockdown() then return end
+    if Typing() then stuckSince, noted = nil, false; return end
     local state = ns.PadState()
     if not ns.PadStuck(state) then stuckSince, noted = nil, false; return end
     local now = GetTime and GetTime() or 0
