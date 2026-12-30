@@ -1007,6 +1007,7 @@ local function Create()
 end
 
 function H.Frame() return frame end
+function H.TabButton(key) return tabButtons[key] end
 
 ----------------------------------------------------------------------------
 -- Standing in for the game's window

@@ -788,3 +788,19 @@ do
     check(list and about[1] == "Mail you sent", "your characters: every row says something, the first one too")
     H.Tip = real
 end
+
+-- An empty inbox: the controller's cursor starts on Quick send, not on X.
+do
+    MAIL = {}
+    ns.H.Open("inbox")
+    ns.H.RefreshInbox()
+    check(ns.H.InboxTarget() == ns.H.TabButton("quick") and ns.H.InboxTarget() ~= ns.H.closeButton, "cursor: no mail, it starts on Quick send, not on X")
+    -- A letter with nothing in it, a moment later: onto it.
+    ns.H.ShowTab("inbox")
+    local refresh, to = ns.H.PadRefresh, nil
+    ns.H.PadRefresh = function(target) to = target end
+    MAIL = { { from = "Friend", subject = "Hello", text = "Hi" } }
+    ns.H.InboxDirty(); ns.H.View("inbox").tick()
+    check(to and to == ns.H.InboxTarget() and to ~= ns.H.TabButton("quick"), "cursor: a letter arrives, it goes to it")
+    ns.H.PadRefresh = refresh
+end

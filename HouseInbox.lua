@@ -330,7 +330,8 @@ end
 function view.target()
     if takeAll and takeAll.allowed then return takeAll end
     if list and mails[1] then return list.rows[1] end
-    return H.closeButton
+    -- No mail: on to sending some, not X, where one press leaves the mailbox.
+    return H.TabButton("quick")
 end
 H.InboxTarget = view.target
 function view.back()
@@ -344,12 +345,15 @@ function view.back()
 end
 function view.tick()
     if dirty then
+        local none = not mails[1]
         H.RefreshInbox()
         -- The mail came after the tab opened: the cursor waits on a tab till then.
         local target
         if not landed and takeAll.allowed then
             landed = true
             if GetTime() - shownAt < 3 then target = takeAll end
+        elseif not landed and none and mails[1] and GetTime() - shownAt < 3 then
+            target = list.rows[1]     -- letters with nothing in them
         end
         H.PadRefresh(target)
     end
