@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.4
+
+- **Fixed: the controller's yellow arrow could float outside the window** when a list was scrolled with the mouse wheel or the scroll bar. The cursor now moves along to the nearest line you can see.
+
 ## 1.6.3
 
 - **With a controller and no mail, the cursor starts on Quick send,** not on X, where one press left the mailbox.

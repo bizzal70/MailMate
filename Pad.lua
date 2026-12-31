@@ -200,6 +200,9 @@ function Pad.Work(button, root)
     end
 end
 
+local keeping = false    -- the cursor is being moved to a row already in sight
+local arriving = false   -- a list is being scrolled to the row it came to
+
 -- The cursor has come to `button` (the game says so).
 function Pad.Arrived(button, root)
     if last and last ~= button and last.padSet then
@@ -209,8 +212,91 @@ function Pad.Arrived(button, root)
     end
     if cameBack and cameBack.button ~= button then cameBack = nil end
     last = button
-    if button.padList and button.padList.Reveal then pcall(button.padList.Reveal, button.padList, button) end
+    if not keeping and button.padList and button.padList.Reveal then
+        arriving = true
+        pcall(button.padList.Reveal, button.padList, button)
+        arriving = false
+    end
+    Pad.WatchScroll(button, root)
     Pad.Work(button, root)
+end
+
+-- A list scrolled away from under the cursor (with the wheel or its bar; for
+-- the right stick the game does this itself): the game's arrow would stay
+-- with its row, outside the window. The cursor goes to the nearest row still
+-- in sight. The same when the row itself has gone. True when it moved.
+function Pad.Keep(root, button)
+    if Fighting() or not (SmartNavigation and SmartNavigation.SetTargetButtonForFrame) then return false end
+    local row = button.lookRow or button
+    local list = row.padList
+    if not (list and row.padIndex) then return false end
+    local up, clip, steps = button, nil, 0
+    while up and up ~= root and steps < 40 do
+        if not clip and up.IsObjectType and up:IsObjectType("ScrollFrame") then clip = up end
+        up, steps = up.GetParent and up:GetParent() or nil, steps + 1
+    end
+    if up ~= root then return false end
+    local view, shift = clip and Pad.Box(clip), 0
+    -- Asked at the very moment of scrolling, the rows may still say where
+    -- they were: how far the list has yet to move.
+    local child = view and clip.GetScrollChild and clip:GetScrollChild()
+    local whole, at, height = child and Pad.Box(child), clip and clip.GetVerticalScroll and clip:GetVerticalScroll(), clip and clip.GetHeight and clip:GetHeight()
+    if whole and type(at) == "number" and type(height) == "number" and height > 0 then
+        shift = view.t + at * view.h / height - whole.t
+    end
+    if button:IsVisible() then
+        local box = view and Pad.Box(button)
+        if not box or (box.cy + shift >= view.b and box.cy + shift <= view.t) then return false end
+    elseif button ~= row then
+        return false
+    end
+    Pad.Collect(root)    -- finds what is laid over the window
+    local best, bestScore
+    for _, other in pairs(list.rows or {}) do
+        local box = other ~= row and other.padIndex and other:IsVisible() and not Ignored(other) and Pad.Box(other)
+        local cy = box and box.cy + shift
+        if box and (not view or (cy >= view.b and cy <= view.t)) then
+            local score = math.abs(other.padIndex - row.padIndex)
+            -- Half out of sight: only when there is no other.
+            if view and (box.t + shift > view.t + 1 or box.b + shift < view.b - 1) then score = score + 1000 end
+            local hidden = false
+            for _, cover in ipairs(Pad.covered or {}) do hidden = hidden or Inside(cover, box.cx, cy) end
+            if not hidden and (not bestScore or score < bestScore) then best, bestScore = other, score end
+        end
+    end
+    if not best then return false end
+    -- From a row's own button to the other row's own button.
+    if button ~= row and button == row.add and best.add and best.add:IsVisible() then best = best.add end
+    keeping = true
+    local ok = pcall(SmartNavigation.SetTargetButtonForFrame, SmartNavigation, root, best)
+    keeping = false
+    return ok
+end
+
+-- With the controller in use: keeps the cursor in the list it is on.
+function Pad.KeepNow(root)
+    if keeping or arriving or not (SmartNavigation and SmartNavigation.GetCurrentButton) then return end
+    if Pad.PadUI and not Pad.PadUI() then return end
+    local ok, on = pcall(SmartNavigation.GetCurrentButton, SmartNavigation)
+    if ok and type(on) == "table" and (on.padList or on.lookRow) then pcall(Pad.Keep, root, on) end
+end
+
+-- The list the cursor is in says so the moment it is scrolled: done then,
+-- the arrow is never drawn outside, not even for a blink.
+local watched = {}
+function Pad.WatchScroll(button, root)
+    if not (button.padList or button.lookRow) then return end
+    local up, steps = button, 0
+    while up and up ~= root and steps < 40 do
+        if up.IsObjectType and up:IsObjectType("ScrollFrame") then
+            if not watched[up] and up.HookScript then
+                watched[up] = true
+                up:HookScript("OnVerticalScroll", function() Pad.KeepNow(root) end)
+            end
+            return
+        end
+        up, steps = up.GetParent and up:GetParent() or nil, steps + 1
+    end
 end
 
 -- Follows the game's cursor on `root` (the add-on's window).
@@ -224,6 +310,7 @@ function Pad.Follow(root)
     local since, sameFor, lastButton = 0, 0, nil
     local watch = CreateFrame("Frame", nil, root)
     watch:SetScript("OnUpdate", function(_, elapsed)
+        Pad.KeepNow(root)
         since = since + (elapsed or 0)
         if since < 0.25 then return end
         sameFor = sameFor + since
