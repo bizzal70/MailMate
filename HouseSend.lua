@@ -142,6 +142,9 @@ function H.RefreshSend()
     payButton:Allow(#items > 0 and canCod)
     local name = To()
     local mine = name ~= "" and ns.CharacterNamed(name)
+    -- One of your own shows in the class's color, as in the lists.
+    local color = mine and mine.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[mine.classFile]
+    if color then toBox:SetTextColor(color.r, color.g, color.b) else toBox:SetTextColor(1, 1, 1) end
     local bank = ns.BankAlt()
     toNote:SetText(name == "" and "" or mine and (bank and bank.key == mine.key and "|cff50d050your bank alt|r" or "|cff50d050your character|r")
         or (ns.SentBefore(name) and "|cffbbbbbbsent to before|r" or "|cffffb040not one of yours|r"))

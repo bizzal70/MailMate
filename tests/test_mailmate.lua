@@ -240,6 +240,28 @@ Fire("MAIL_FAILED")
 check(Said("refused that mail") and #ns.OnMail() == 1, "a refused mail says so and keeps what's on it")
 H.ClearSend()
 check(#ns.OnMail() == 0, "start again takes it all off")
+-- The name in the To box: its class color for your own, white otherwise.
+do
+    local had = RAID_CLASS_COLORS
+    RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+    H.SetTo("Bank Wolf")
+    local box = Frame(function(f) return f.__scripts.OnEscapePressed and f.__scripts.OnTextChanged and rawget(f, "__text") == "Bank Wolf" end)
+    local r, g, b
+    box.SetTextColor = function(_, ...) r, g, b = ... end
+    H.RefreshSend()
+    check(r == 0.25 and g == 0.78 and b == 0.92, "To: your own character in the class's color")
+    H.SetTo("bank wolf")
+    check(r == 0.25, "also when typed in small letters")
+    H.SetTo("Stranger Sam")
+    check(r == 1 and g == 1 and b == 1, "To: someone else stays white")
+    H.SetTo("Bank Wolf"); H.SetTo("")
+    check(r == 1, "and an empty box goes back to white")
+    RAID_CLASS_COLORS = nil
+    H.SetTo("Bank Wolf")
+    check(r == 1, "no class colors to be had: white, no error")
+    RAID_CLASS_COLORS = had
+    H.SetTo("")
+end
 -- Gold.
 H.SetTo("Bank Wolf")
 local ok, why = ns.SendNow({ to = "Bank Wolf", subject = "Money", money = 10 ^ 9 })

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.5
+
+- **The name in the To box shows in its class color** when it's one of your characters, as it already does in the lists. Anyone else's name stays white.
+
 ## 1.6.4
 
 - **Fixed: the controller's yellow arrow could float outside the window** when a list was scrolled with the mouse wheel or the scroll bar. The cursor now moves along to the nearest line you can see.
